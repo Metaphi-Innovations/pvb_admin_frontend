@@ -1634,7 +1634,7 @@ export function ReportGstRegistrationFilter({
     .map((o) => ({
       value: o.value,
       label: o.label,
-      searchText: o.value,
+      searchText: `${o.value} ${o.label}`,
     }));
 
   const selectedValues = value && value !== "all" ? [value] : [];

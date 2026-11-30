@@ -14,6 +14,7 @@ import {
   normalizeMultiFilter,
   type ReportMultiSelectOption,
 } from "@/lib/accounts/report-multi-filter-utils";
+import { demoFinancialYearStart } from "@/lib/accounts/demo-date-utils";
 import { useClientMounted } from "@/lib/use-client-mounted";
 import {
   GstSummaryApiError,
@@ -25,7 +26,40 @@ import type {
 } from "@/types/gst-summary.types";
 import { buildGstPeriodOptionsForRange } from "./gst-summary-action-gating";
 
-const PLACEHOLDER_DATE = "2025-04-01";
+/** Fallback only before API filter config loads — never send with a live FY id. */
+const PLACEHOLDER_DATE = demoFinancialYearStart();
+
+type FyDateBounds = { start_date: string; end_date: string };
+
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Keep from/to inside the selected financial year (fixes stale URL/placeholder dates). */
+function clampDatesToFinancialYear(
+  dateFrom: string,
+  dateTo: string,
+  fy: FyDateBounds | undefined,
+): { dateFrom: string; dateTo: string } {
+  if (!fy?.start_date || !fy?.end_date) return { dateFrom, dateTo };
+
+  const today = todayIsoDate();
+  const defaultTo =
+    today >= fy.start_date && today <= fy.end_date ? today : fy.end_date;
+
+  let from = dateFrom;
+  let to = dateTo;
+
+  if (!from || from < fy.start_date || from > fy.end_date) {
+    from = fy.start_date;
+  }
+  if (!to || to < fy.start_date || to > fy.end_date) {
+    to = defaultTo;
+  }
+  if (from > to) to = from;
+
+  return { dateFrom: from, dateTo: to };
+}
 
 /**
  * API-backed GST Summary filters for Overview, GSTR-1, GSTR-2A, GSTR-2B, GSTR-3B,
@@ -90,10 +124,20 @@ export function useGstSummaryApiFilters() {
       defaults,
     );
 
-    setFinancialYearId(parsed.financialYearId || defaults.financialYearId);
+    const fyId = parsed.financialYearId || defaults.financialYearId;
+    const fy = filtersConfig.financial_years.find(
+      (item) => item.financial_year_id === fyId,
+    );
+    const clamped = clampDatesToFinancialYear(
+      parsed.dateFrom,
+      parsed.dateTo,
+      fy,
+    );
+
+    setFinancialYearId(fyId);
     setGstPeriod(parsed.gstPeriod);
-    setDateFrom(parsed.dateFrom);
-    setDateTo(parsed.dateTo);
+    setDateFrom(clamped.dateFrom);
+    setDateTo(clamped.dateTo);
     setBranch(normalizeMultiFilter(parsed.branch));
     setGstRegistration(parsed.gstRegistration);
     setPreset("custom");
@@ -158,6 +202,27 @@ export function useGstSummaryApiFilters() {
     [financialYearId, gstPeriod, dateFrom, dateTo, branch, gstRegistration],
   );
 
+  const selectedFy = useMemo(
+    () =>
+      filtersConfig?.financial_years.find(
+        (f) => f.financial_year_id === financialYearId,
+      ) ?? null,
+    [filtersConfig, financialYearId],
+  );
+
+  const dateBounds = useMemo(() => {
+    if (!selectedFy?.start_date || !selectedFy?.end_date) return undefined;
+    return { min: selectedFy.start_date, max: selectedFy.end_date };
+  }, [selectedFy]);
+
+  // Keep dates inside the selected FY if they drift (e.g. stale URL / picker).
+  useEffect(() => {
+    if (!datesReady || !selectedFy) return;
+    const clamped = clampDatesToFinancialYear(dateFrom, dateTo, selectedFy);
+    if (clamped.dateFrom !== dateFrom) setDateFrom(clamped.dateFrom);
+    if (clamped.dateTo !== dateTo) setDateTo(clamped.dateTo);
+  }, [datesReady, selectedFy, dateFrom, dateTo]);
+
   const handleFinancialYearChange = useCallback(
     (fyId: string) => {
       setFinancialYearId(fyId);
@@ -165,9 +230,13 @@ export function useGstSummaryApiFilters() {
         (f) => f.financial_year_id === fyId,
       );
       if (fy) {
-        setDateFrom(fy.start_date);
-        const today = new Date().toISOString().slice(0, 10);
-        setDateTo(today < fy.end_date ? today : fy.end_date);
+        const clamped = clampDatesToFinancialYear(
+          fy.start_date,
+          todayIsoDate(),
+          fy,
+        );
+        setDateFrom(clamped.dateFrom);
+        setDateTo(clamped.dateTo);
         setGstPeriod("all");
         setPreset("custom");
       }
@@ -246,15 +315,35 @@ export function useGstSummaryApiFilters() {
   }, [filtersConfig]);
 
   const gstRegistrationOptions = useMemo(() => {
-    const regs = (filtersConfig?.gst_registrations ?? []).map((r) => ({
-      value: r.gstin,
-      label: r.label || r.gstin,
-    }));
+    const regs = (filtersConfig?.gst_registrations ?? []).map((r) => {
+      const names = (r.warehouse_names ?? []).filter(Boolean);
+      // Maharashtra: when MH + MH2 share a GSTIN, show MH2 only in the label.
+      const mh2Only = names.filter((name) =>
+        name.toUpperCase().includes("MH2"),
+      );
+      const warehousePart = (mh2Only.length > 0 ? mh2Only : names).join(", ");
+      return {
+        value: r.gstin,
+        label: warehousePart
+          ? `${r.gstin} — ${warehousePart}`
+          : r.label || r.gstin,
+      };
+    });
     return [{ value: "all", label: "All registrations" }, ...regs];
   }, [filtersConfig]);
 
   const queryParams = useMemo((): GstSummaryQueryParams | null => {
     if (!datesReady || !financialYearId || !dateFrom || !dateTo) return null;
+    if (financialYearId === "all") return null;
+    if (
+      dateBounds &&
+      (dateFrom < dateBounds.min ||
+        dateFrom > dateBounds.max ||
+        dateTo < dateBounds.min ||
+        dateTo > dateBounds.max)
+    ) {
+      return null;
+    }
     return {
       financial_year_id: financialYearId,
       from_date: dateFrom,
@@ -269,6 +358,7 @@ export function useGstSummaryApiFilters() {
     financialYearId,
     dateFrom,
     dateTo,
+    dateBounds,
     gstPeriod,
     branch,
     gstRegistration,
@@ -286,6 +376,7 @@ export function useGstSummaryApiFilters() {
     setDateFrom,
     dateTo,
     setDateTo,
+    dateBounds,
     financialYearId,
     handleFinancialYearChange,
     gstPeriod,
