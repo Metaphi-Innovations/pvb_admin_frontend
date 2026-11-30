@@ -28,6 +28,8 @@ export interface SalesRegisterItemFields {
   };
   hsn_sac: string | null;
   quantity: string;
+  total_cases: string;
+  qty_kg_ltr: string;
   uom: string | null;
   rate: string;
   gst_rate: string;
@@ -61,6 +63,8 @@ export interface SalesRegisterApiRow {
     id: string;
     name: string;
   };
+  total_cases: string;
+  qty_kg_ltr: string;
   gross_amount: string;
   taxable_value: string;
   cgst: string;

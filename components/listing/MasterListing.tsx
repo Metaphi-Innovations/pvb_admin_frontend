@@ -4,6 +4,12 @@ import React, { useState, useEffect, useMemo } from "react";
 import { ChevronDown, ChevronUp, ChevronsUpDown, Search, SlidersHorizontal, Plus, Download, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { AccountsExportMenu } from "@/components/accounts/AccountsExportMenu";
 import { ColumnConfig, FilterState, SortState, MasterListingProps } from "./types";
@@ -47,6 +53,7 @@ export function MasterListing<T = any>({
   onAdd,
   addLabel = "Add New",
   onExport,
+  exportMenuItems,
   onExportExcel,
   onExportPdf,
   searchPlaceholder = "Search...",
@@ -178,7 +185,33 @@ export function MasterListing<T = any>({
 
         {/* Right aligned actions (Add, Export) */}
         <div className="ml-auto flex items-center gap-2">
-          {onExportExcel || onExportPdf ? (
+          {exportMenuItems && exportMenuItems.length > 0 ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs gap-1.5 border-border text-muted-foreground hover:bg-muted font-medium rounded-lg"
+                >
+                  <Download className="w-3.5 h-3.5" /> Export
+                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                {exportMenuItems.map((item) => (
+                  <DropdownMenuItem
+                    key={item.label}
+                    className="text-xs"
+                    onClick={() => {
+                      void item.onClick();
+                    }}
+                  >
+                    {item.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : onExportExcel || onExportPdf ? (
             <AccountsExportMenu
               onExcel={onExportExcel}
               onPdf={onExportPdf}

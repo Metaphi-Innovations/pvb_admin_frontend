@@ -28,8 +28,117 @@ interface PdfPartyBlock {
   lines: string[];
 }
 
-const DEFAULT_TI_DECLARATION =
-  "Goods once sold will not be taken back or exchanged. All disputes subject to Maharashtra Jurisdiction only. We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.";
+/** GST state code → display name for Terms & Conditions jurisdiction. */
+const GST_STATE_CODE_TO_NAME: Record<string, string> = {
+  "01": "Jammu & Kashmir",
+  "02": "Himachal Pradesh",
+  "03": "Punjab",
+  "04": "Chandigarh",
+  "05": "Uttarakhand",
+  "06": "Haryana",
+  "07": "Delhi",
+  "08": "Rajasthan",
+  "09": "Uttar Pradesh",
+  "10": "Bihar",
+  "11": "Sikkim",
+  "12": "Arunachal Pradesh",
+  "13": "Nagaland",
+  "14": "Manipur",
+  "15": "Mizoram",
+  "16": "Tripura",
+  "17": "Meghalaya",
+  "18": "Assam",
+  "19": "West Bengal",
+  "20": "Jharkhand",
+  "21": "Odisha",
+  "22": "Chhattisgarh",
+  "23": "Madhya Pradesh",
+  "24": "Gujarat",
+  "26": "Dadra & Nagar Haveli and Daman & Diu",
+  "27": "Maharashtra",
+  "29": "Karnataka",
+  "30": "Goa",
+  "31": "Lakshadweep",
+  "32": "Kerala",
+  "33": "Tamil Nadu",
+  "34": "Puducherry",
+  "35": "Andaman & Nicobar Islands",
+  "36": "Telangana",
+  "37": "Andhra Pradesh",
+  "38": "Ladakh",
+};
+
+const GST_STATE_ALIASES: Record<string, string> = {
+  mh: "27",
+  maharashtra: "27",
+  ka: "29",
+  karnataka: "29",
+  gj: "24",
+  gujarat: "24",
+  mp: "23",
+  "madhya pradesh": "23",
+  wb: "19",
+  "west bengal": "19",
+  tn: "33",
+  "tamil nadu": "33",
+  dl: "07",
+  delhi: "07",
+  up: "09",
+  "uttar pradesh": "09",
+  ts: "36",
+  telangana: "36",
+  ap: "37",
+  "andhra pradesh": "37",
+  kl: "32",
+  kerala: "32",
+  rj: "08",
+  rajasthan: "08",
+  hr: "06",
+  haryana: "06",
+  pb: "03",
+  punjab: "03",
+  goa: "30",
+  ga: "30",
+  cg: "22",
+  chhattisgarh: "22",
+  chattisgarh: "22",
+};
+
+function normalizeStateKey(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Canonical state name for Terms & Conditions jurisdiction (warehouse-based). */
+function resolveJurisdictionStateName(stateNameOrCode?: string | null): string {
+  const raw = String(stateNameOrCode ?? "").trim();
+  if (!raw) return "Maharashtra";
+  if (/^\d{1,2}$/.test(raw)) {
+    const code = raw.padStart(2, "0");
+    return GST_STATE_CODE_TO_NAME[code] || "Maharashtra";
+  }
+  const key = normalizeStateKey(raw);
+  const aliasCode = GST_STATE_ALIASES[key];
+  if (aliasCode && GST_STATE_CODE_TO_NAME[aliasCode]) {
+    return GST_STATE_CODE_TO_NAME[aliasCode];
+  }
+  for (const [alias, code] of Object.entries(GST_STATE_ALIASES)) {
+    if (alias.length < 3) continue;
+    if (key.startsWith(`${alias} `) || key === alias) {
+      return GST_STATE_CODE_TO_NAME[code] || raw;
+    }
+  }
+  return raw;
+}
+
+function buildTiDeclaration(stateNameOrCode?: string | null): string {
+  const state = resolveJurisdictionStateName(stateNameOrCode);
+  return `Goods once sold will not be taken back or exchanged. All disputes subject to ${state} Jurisdiction only. We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.`;
+}
 
 export interface TaxInvoiceBankDetails {
   accountName: string;
@@ -842,7 +951,10 @@ export function mapDispatchToTaxInvoice(
           "",
       ).trim();
     })(),
-    terms: DEFAULT_TI_DECLARATION,
+    terms: buildTiDeclaration(
+      warehouseState ||
+        asText(readRecord(salesInvoice.warehouse_snapshot).state, ""),
+    ),
     summary: {
       grossAmount,
       discount,

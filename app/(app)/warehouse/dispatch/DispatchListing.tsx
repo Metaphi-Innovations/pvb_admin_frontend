@@ -37,6 +37,7 @@ import {
   buildDispatchApiFilters,
   buildDispatchOrdering,
   resolveDispatchApiSourceType,
+  exportDispatchTaxInvoiceReport,
   type DispatchSourceTab,
 } from "./services";
 import { useDispatchListingState } from "./dispatch-listing-state-context";
@@ -215,6 +216,7 @@ export function DispatchListing({ selectedWarehouse = "All" }: DispatchListingPr
     withGoodsValue: boolean;
   } | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: "success" | "error" } | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const openChallanForRow = useCallback(
     async (row: DispatchRecord, withGoodsValue: boolean) => {
@@ -400,6 +402,33 @@ export function DispatchListing({ selectedWarehouse = "All" }: DispatchListingPr
     };
   }, [fetchData]);
 
+  const handleExport = useCallback(async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const apiSourceType = resolveDispatchApiSourceType(subTab);
+      const apiFilters = buildDispatchApiFilters(filters, {
+        selectedWarehouse,
+        sourceType: apiSourceType,
+      });
+      const ordering = buildDispatchOrdering(sort.key, sort.direction);
+      await exportDispatchTaxInvoiceReport({
+        search: filters.search ? String(filters.search) : undefined,
+        ordering,
+        filters: apiFilters,
+      });
+      setToast({ msg: "Dispatch tax invoice report exported.", type: "success" });
+    } catch (err) {
+      console.error(err);
+      const msg =
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : "Failed to export dispatch tax invoice report.";
+      setToast({ msg, type: "error" });
+    } finally {
+      setExporting(false);
+    }
+  }, [exporting, subTab, filters, selectedWarehouse, sort.key, sort.direction]);
 
   const partyHeader =
     subTab === "sample"
@@ -848,6 +877,7 @@ export function DispatchListing({ selectedWarehouse = "All" }: DispatchListingPr
         onOpenFilter={handleOpenFilter}
         currentFilters={filters}
         currentSort={sort}
+        onExport={() => void handleExport()}
       />
 
       <SampleShipToBeforeChallanModal
