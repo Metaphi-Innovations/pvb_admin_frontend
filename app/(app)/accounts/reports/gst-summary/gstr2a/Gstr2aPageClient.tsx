@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
@@ -15,6 +16,10 @@ import {
   Search,
   Upload,
 } from "lucide-react";
+import {
+  buildReportReturnHref,
+  withReturnTo,
+} from "@/app/(app)/accounts/invoices/invoice-utils";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -403,6 +408,12 @@ function Gstr2aFilteredRows({
 }
 
 export default function Gstr2aPageClient() {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const reportReturnHref = useMemo(
+    () => buildReportReturnHref(pathname, searchParams.toString()),
+    [pathname, searchParams],
+  );
   const filterState = useGstSummaryApiFilters();
   const {
     mounted,
@@ -1223,7 +1234,10 @@ export default function Gstr2aPageClient() {
                               <AccountsTableCell className="text-xs font-mono">
                                 {row.books?.purchase_invoice_id ? (
                                   <Link
-                                    href={`/accounts/purchase-invoices/${row.books.purchase_invoice_id}`}
+                                    href={withReturnTo(
+                                      `/accounts/purchase-invoices/${row.books.purchase_invoice_id}`,
+                                      reportReturnHref,
+                                    )}
                                     className="text-brand-700 hover:underline font-semibold"
                                   >
                                     {blankCell(row.books.books_invoice_number)}

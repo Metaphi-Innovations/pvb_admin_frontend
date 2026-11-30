@@ -333,6 +333,7 @@ export const API_ENDPOINTS = {
       FILTER: "/sales/sales-order/filter",
       LIST: "/sales/sales-order/list",
       EXPORT: "/sales/sales-order/export",
+      EXPORT_PENDING_ITEMS: "/sales/sales-order/export-pending-items",
       CREATE: "/sales/sales-order/create",
       DETAILS: (id: string) => `/sales/sales-order/${id}`,
       PREVIEW: (id: string) => `/sales/sales-order/${id}/preview`,
@@ -660,6 +661,7 @@ export const API_ENDPOINTS = {
     DISPATCH: {
       PREVIEW_NUMBER: "/warehouse/dispatch/preview-number",
       LIST: "/warehouse/dispatch/list",
+      EXPORT_TAX_INVOICE_REPORT: "/warehouse/dispatch/export-tax-invoice-report",
       DROPDOWN: "/warehouse/dispatch/dropdown",
       FILTER_DROPDOWN: "/warehouse/dispatch/filter-dropdown",
       CREATE: "/warehouse/dispatch/create",

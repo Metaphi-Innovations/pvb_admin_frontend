@@ -284,7 +284,25 @@ export default function SalesOrdersPage() {
     return backendFilters;
   }, [soTabKey, filters]);
 
+  // Pending export ignores tab/column status (always APPROVED server-side) but
+  // must still respect SO #, customer, fulfillment, date range, and search.
+  const pendingApiFilters = useMemo(() => {
+    const { status: _status, ...rest } = apiFilters;
+    return rest;
+  }, [apiFilters]);
+
   const searchVal = (filters.search as string) || "";
+
+  const pendingExportParamsRef = useRef({
+    search: searchVal,
+    ordering,
+    apiFilters: pendingApiFilters,
+  });
+  pendingExportParamsRef.current = {
+    search: searchVal,
+    ordering,
+    apiFilters: pendingApiFilters,
+  };
 
   // Call the useSalesOrders Query hook
   const { data: salesOrdersData, isLoading, refetch } = useSalesOrders({
@@ -746,19 +764,78 @@ export default function SalesOrdersPage() {
             onAdd={() => router.push("/sales/orders/add")}
             addLabel="New Order"
             loading={isLoading}
-            onExport={async () => {
-              try {
-                await SalesOrderService.export({
-                  search: searchVal,
-                  ordering,
-                  apiFilters,
-                });
-                setToast({ msg: "Export downloaded successfully.", type: "success" });
-              } catch (e) {
-                console.error("Export error", e);
-                setToast({ msg: "Failed to export sales orders.", type: "error" });
-              }
-            }}
+            exportMenuItems={[
+              {
+                label: "Export Sales Orders",
+                onClick: async () => {
+                  try {
+                    await SalesOrderService.export({
+                      search: searchVal,
+                      ordering,
+                      apiFilters,
+                    });
+                    setToast({
+                      msg: "Sales orders export downloaded.",
+                      type: "success",
+                    });
+                  } catch (e) {
+                    console.error("Export error", e);
+                    setToast({
+                      msg: "Failed to export sales orders.",
+                      type: "error",
+                    });
+                  }
+                },
+              },
+              {
+                label: "Export Pending Summary",
+                onClick: async () => {
+                  try {
+                    const params = pendingExportParamsRef.current;
+                    await SalesOrderService.exportPendingItems({
+                      search: params.search,
+                      ordering: params.ordering,
+                      apiFilters: params.apiFilters,
+                      view: "summary",
+                    });
+                    setToast({
+                      msg: "Pending summary export downloaded.",
+                      type: "success",
+                    });
+                  } catch (e) {
+                    console.error("Export pending summary error", e);
+                    setToast({
+                      msg: "Failed to export pending summary.",
+                      type: "error",
+                    });
+                  }
+                },
+              },
+              {
+                label: "Export Pending Detail",
+                onClick: async () => {
+                  try {
+                    const params = pendingExportParamsRef.current;
+                    await SalesOrderService.exportPendingItems({
+                      search: params.search,
+                      ordering: params.ordering,
+                      apiFilters: params.apiFilters,
+                      view: "detail",
+                    });
+                    setToast({
+                      msg: "Pending detail export downloaded.",
+                      type: "success",
+                    });
+                  } catch (e) {
+                    console.error("Export pending detail error", e);
+                    setToast({
+                      msg: "Failed to export pending detail.",
+                      type: "error",
+                    });
+                  }
+                },
+              },
+            ]}
           />
         </div>
       )}

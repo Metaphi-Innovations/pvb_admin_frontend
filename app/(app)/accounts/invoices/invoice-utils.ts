@@ -93,3 +93,17 @@ export function withReturnTo(href: string, returnTo: string): string {
   url.searchParams.set("returnTo", returnTo);
   return `${url.pathname}${url.search}`;
 }
+
+/**
+ * Build a same-app return path from the current report location
+ * (pathname + optional query). Used so document view Back returns
+ * to the listing/report the user came from.
+ */
+export function buildReportReturnHref(
+  pathname: string,
+  search?: string | null,
+): string {
+  const path = pathname.startsWith("/") ? pathname : `/${pathname}`;
+  const qs = (search ?? "").replace(/^\?/, "").trim();
+  return qs ? `${path}?${qs}` : path;
+}

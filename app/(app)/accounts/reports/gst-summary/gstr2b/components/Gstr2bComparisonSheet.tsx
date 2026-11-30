@@ -1,7 +1,13 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ExternalLink, FileText } from "lucide-react";
+import {
+  buildReportReturnHref,
+  withReturnTo,
+} from "@/app/(app)/accounts/invoices/invoice-utils";
 import {
   Sheet,
   SheetBody,
@@ -72,10 +78,22 @@ export function Gstr2bComparisonSheet({
   books: Gstr2bBooksDocument | null;
   portal: Gstr2bPortalDocument | null;
 }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const reportReturnHref = useMemo(
+    () => buildReportReturnHref(pathname, searchParams.toString()),
+    [pathname, searchParams],
+  );
+
   if (!row) return null;
 
   const invoiceHref =
-    row.booksSourceId != null ? `/accounts/purchase-invoices/${row.booksSourceId}` : null;
+    row.booksSourceId != null
+      ? withReturnTo(
+          `/accounts/purchase-invoices/${row.booksSourceId}`,
+          reportReturnHref,
+        )
+      : null;
 
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>

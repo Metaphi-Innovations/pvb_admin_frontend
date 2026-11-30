@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { AlertCircle } from "lucide-react";
+import {
+  buildReportReturnHref,
+  withReturnTo,
+} from "@/app/(app)/accounts/invoices/invoice-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AccountsExportMenu } from "@/components/accounts/AccountsExportMenu";
@@ -269,11 +274,15 @@ function StatusPill({
   );
 }
 
-function buildPurchaseVoucherHref(row: PurchaseRegisterApiRow): string {
-  if (row.source_kind === "debit_note") {
-    return `/accounts/transactions/debit-notes/${row.source_id}`;
-  }
-  return `/accounts/purchase-invoices/${row.source_id}`;
+function buildPurchaseVoucherHref(
+  row: PurchaseRegisterApiRow,
+  returnTo?: string,
+): string {
+  const href =
+    row.source_kind === "debit_note"
+      ? `/accounts/transactions/debit-notes/${row.source_id}`
+      : `/accounts/purchase-invoices/${row.source_id}`;
+  return returnTo ? withReturnTo(href, returnTo) : href;
 }
 
 /** Production GSTR-2B URL contract (fy / from / to / gstin). */
@@ -306,6 +315,12 @@ function PurchaseRegisterSkeleton() {
 
 export default function PurchaseRegisterApiPageClient() {
   const mounted = useClientMounted();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const reportReturnHref = useMemo(
+    () => buildReportReturnHref(pathname, searchParams.toString()),
+    [pathname, searchParams],
+  );
   const refreshTick = useAccountsSectionRefresh("purchase-invoices", {
     apiListing: true,
   });
@@ -1028,7 +1043,7 @@ export default function PurchaseRegisterApiPageClient() {
       case "voucher_number":
         return (
           <Link
-            href={buildPurchaseVoucherHref(row)}
+            href={buildPurchaseVoucherHref(row, reportReturnHref)}
             className="font-mono text-xs font-semibold text-brand-700 hover:underline"
             onClick={(e) => e.stopPropagation()}
           >

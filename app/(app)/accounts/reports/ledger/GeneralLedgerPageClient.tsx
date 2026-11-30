@@ -2,8 +2,12 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, ArrowLeft, BookOpen, Printer } from "lucide-react";
+import {
+  buildReportReturnHref,
+  withReturnTo,
+} from "@/app/(app)/accounts/invoices/invoice-utils";
 import {
   ACCOUNTS_FILTER_LABEL_CLASS as filterLabelClass,
   ACCOUNTS_FILTER_CONTROL_CLASS as filterControlClass,
@@ -126,7 +130,12 @@ function GeneralLedgerSkeleton() {
 function GeneralLedgerPageContent() {
   const mounted = useClientMounted();
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
+  const reportReturnHref = useMemo(
+    () => buildReportReturnHref(pathname, searchParams.toString()),
+    [pathname, searchParams],
+  );
   const { openTransaction, drawer: voucherDrawer } = useTransactionDetailsDrawer();
   const sectionRefresh = useAccountsSectionRefresh("*", { apiListing: true });
 
@@ -635,13 +644,15 @@ function GeneralLedgerPageContent() {
           runningBalance: Number(row.running_balance) || 0,
           runningBalanceType: row.running_balance_side === "CREDIT" ? "Credit" : "Debit",
           voucherId: row.voucher_id,
-          viewHref: row.view_href ?? undefined,
+          viewHref: row.view_href
+            ? withReturnTo(row.view_href, reportReturnHref)
+            : undefined,
           viewLabel: row.view_href ? "Open Voucher" : undefined,
           contraLedger: row.particulars,
         },
       });
     },
-    [openTransaction],
+    [openTransaction, reportReturnHref],
   );
 
   const handleExport = async (format: "EXCEL" | "PDF") => {

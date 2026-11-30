@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { AlertCircle } from "lucide-react";
+import {
+  buildReportReturnHref,
+  withReturnTo,
+} from "@/app/(app)/accounts/invoices/invoice-utils";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -241,6 +246,12 @@ function SalesRegisterSkeleton() {
 
 export default function SalesRegisterApiPageClient() {
   const mounted = useClientMounted();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const reportReturnHref = useMemo(
+    () => buildReportReturnHref(pathname, searchParams.toString()),
+    [pathname, searchParams],
+  );
   const refreshTick = useAccountsSectionRefresh("sales-invoices", {
     apiListing: true,
   });
@@ -1285,19 +1296,24 @@ export default function SalesRegisterApiPageClient() {
                         sortable={false}
                         {...filterableProps("hsn_sac")}
                       />
-                      <AccountsTableHeadCell
-                        uppercase
-                        align="right"
-                        className="whitespace-nowrap"
-                      >
-                        Qty
-                      </AccountsTableHeadCell>
-                      <AccountsTableHeadCell
-                        uppercase
-                        className="whitespace-nowrap"
-                      >
-                        UOM
-                      </AccountsTableHeadCell>
+                    </>
+                  ) : null}
+                  <AccountsTableHeadCell
+                    uppercase
+                    align="right"
+                    className="whitespace-nowrap"
+                  >
+                    Total Cases
+                  </AccountsTableHeadCell>
+                  <AccountsTableHeadCell
+                    uppercase
+                    align="right"
+                    className="whitespace-nowrap"
+                  >
+                    Qty (KG/LTR)
+                  </AccountsTableHeadCell>
+                  {itemWise ? (
+                    <>
                       <AccountsTableHeadCell
                         uppercase
                         align="right"
@@ -1402,6 +1418,7 @@ export default function SalesRegisterApiPageClient() {
                     row={row}
                     sr={(page - 1) * pageSize + idx + 1}
                     itemWise={itemWise}
+                    returnTo={reportReturnHref}
                   />
                 ))}
               </AccountsTableBody>
@@ -1521,13 +1538,32 @@ function SummaryFooterRow({
   return (
     <AccountsTableRow className={rowClass}>
       <AccountsTableCell
-        colSpan={itemWise ? 17 : 11}
+        colSpan={itemWise ? 14 : 11}
         className="font-semibold text-xs text-foreground"
       >
         {label}
       </AccountsTableCell>
+      <AccountsTableCell
+        align="right"
+        className="text-xs tabular-nums font-semibold whitespace-nowrap"
+      >
+        —
+      </AccountsTableCell>
+      <AccountsTableCell
+        align="right"
+        className="text-xs tabular-nums font-semibold whitespace-nowrap"
+      >
+        —
+      </AccountsTableCell>
       {itemWise ? (
         <>
+          <AccountsTableCell
+            align="right"
+            money
+            className={cn("font-semibold", MONEY_AMOUNT_CLASS)}
+          >
+            —
+          </AccountsTableCell>
           <AccountsTableCell
             align="right"
             money
@@ -1606,15 +1642,20 @@ function SalesRegisterRowView({
   row,
   sr,
   itemWise = false,
+  returnTo,
 }: {
   row: SalesRegisterApiRow;
   sr: number;
   itemWise?: boolean;
+  returnTo: string;
 }) {
   const isCancelled = row.invoice_status === "CANCELLED";
-  const invoiceHref = `/accounts/transactions/invoices/${
-    row.item?.sales_invoice_id ?? row.id
-  }`;
+  const invoiceHref = withReturnTo(
+    `/accounts/transactions/invoices/${row.item?.sales_invoice_id ?? row.id}`,
+    returnTo,
+  );
+  const totalCases = row.item?.total_cases ?? row.total_cases ?? "—";
+  const qtyKgLtr = row.item?.qty_kg_ltr ?? row.qty_kg_ltr ?? "—";
   return (
     <AccountsTableRow
       className={cn(
@@ -1687,15 +1728,22 @@ function SalesRegisterRowView({
           <AccountsTableCell mono className="text-xs whitespace-nowrap">
             {row.item?.hsn_sac || "—"}
           </AccountsTableCell>
-          <AccountsTableCell
-            align="right"
-            className="text-xs tabular-nums whitespace-nowrap"
-          >
-            {row.item?.quantity || "—"}
-          </AccountsTableCell>
-          <AccountsTableCell className="text-xs whitespace-nowrap">
-            units
-          </AccountsTableCell>
+        </>
+      ) : null}
+      <AccountsTableCell
+        align="right"
+        className="text-xs tabular-nums whitespace-nowrap"
+      >
+        {totalCases || "—"}
+      </AccountsTableCell>
+      <AccountsTableCell
+        align="right"
+        className="text-xs tabular-nums whitespace-nowrap"
+      >
+        {qtyKgLtr || "—"}
+      </AccountsTableCell>
+      {itemWise ? (
+        <>
           <AccountsTableCell align="right" money className={MONEY_AMOUNT_CLASS}>
             {formatMoneyStringOrDash(row.item?.rate ?? null)}
           </AccountsTableCell>

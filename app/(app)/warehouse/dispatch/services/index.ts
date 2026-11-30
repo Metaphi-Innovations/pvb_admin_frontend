@@ -37,6 +37,93 @@ export async function getDispatches(
   return response.data;
 }
 
+async function readBlobErrorMessage(
+  data: unknown,
+  fallback: string,
+): Promise<string> {
+  if (!(data instanceof Blob)) {
+    if (data && typeof data === "object") {
+      const rec = data as { message?: string; error?: string };
+      return rec.message || rec.error || fallback;
+    }
+    return fallback;
+  }
+  try {
+    const text = await data.text();
+    if (!text.trim()) return fallback;
+    try {
+      const json = JSON.parse(text) as { message?: string; error?: string };
+      return json.message || json.error || fallback;
+    } catch {
+      return text.slice(0, 240) || fallback;
+    }
+  } catch {
+    return fallback;
+  }
+}
+
+/** Download Tax Invoice dispatch report Excel (current filters / tab / warehouse). */
+export async function exportDispatchTaxInvoiceReport(payload: {
+  search?: string;
+  ordering?: string;
+  filters?: Record<string, unknown>;
+}): Promise<void> {
+  const params: Record<string, string> = {};
+  if (payload.search) params.search = payload.search;
+  if (payload.ordering) params.ordering = payload.ordering;
+
+  // Prefer endpoints constant; fall back to literal if HMR/cache is stale
+  // (undefined path would POST to base `/api` and 404).
+  const exportPath =
+    API_ENDPOINTS.WAREHOUSE.DISPATCH.EXPORT_TAX_INVOICE_REPORT ||
+    "/warehouse/dispatch/export-tax-invoice-report";
+
+  let response;
+  try {
+    response = await api.post(
+      exportPath,
+      { filters: payload.filters || {} },
+      { params, responseType: "blob", timeout: 120000 },
+    );
+  } catch (err) {
+    const axiosErr = err as {
+      response?: { data?: unknown };
+      message?: string;
+    };
+    const message = await readBlobErrorMessage(
+      axiosErr?.response?.data,
+      axiosErr?.message || "Failed to export dispatch tax invoice report.",
+    );
+    throw new Error(message);
+  }
+
+  const blob = response.data as Blob;
+  const contentType = String(
+    blob?.type || response.headers?.["content-type"] || "",
+  );
+  if (contentType.includes("application/json")) {
+    throw new Error(
+      await readBlobErrorMessage(
+        blob,
+        "Failed to export dispatch tax invoice report.",
+      ),
+    );
+  }
+
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+
+  const disposition = String(response.headers?.["content-disposition"] || "");
+  const matched = disposition.match(/filename="?([^"]+)"?/i);
+  link.download = matched?.[1] || "dispatch_tax_invoice_report.xlsx";
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+}
+
 export interface DispatchDropdownItem {
   id: string;
   dispatch_number: string;
