@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ExternalLink, FileText } from "lucide-react";
+import {
+  buildReportReturnHref,
+  withReturnTo,
+} from "@/app/(app)/accounts/invoices/invoice-utils";
 import {
   Sheet,
   SheetBody,
@@ -140,6 +145,12 @@ export function Gstr2aComparisonSheet({
   row: Gstr2aReconCombinedRowDto | null;
   variant?: "gstr2a" | "gstr2b";
 }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const reportReturnHref = useMemo(
+    () => buildReportReturnHref(pathname, searchParams.toString()),
+    [pathname, searchParams],
+  );
   const [detail, setDetail] = useState<Gstr2aReconDetailDto | null>(null);
   const [audit, setAudit] = useState<Gstr2aAuditRowDto[]>([]);
   const [loading, setLoading] = useState(false);
@@ -227,7 +238,10 @@ export function Gstr2aComparisonSheet({
   const booksInvoiceId =
     str(books?.purchase_invoice_id) ?? row.books?.purchase_invoice_id ?? null;
   const invoiceHref = booksInvoiceId
-    ? `/accounts/purchase-invoices/${booksInvoiceId}`
+    ? withReturnTo(
+        `/accounts/purchase-invoices/${booksInvoiceId}`,
+        reportReturnHref,
+      )
     : null;
 
   const booksBlank = !books && !row.books;

@@ -2,7 +2,12 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowLeft, FileText, IndianRupee, Scale } from "lucide-react";
+import {
+  buildReportReturnHref,
+  withReturnTo,
+} from "@/app/(app)/accounts/invoices/invoice-utils";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -94,17 +99,21 @@ function Gstr1FilteredRows({
   return <>{children(visible)}</>;
 }
 
-function resolveSourceHref(row: Gstr1DocumentRow): string | null {
+function resolveSourceHref(
+  row: Gstr1DocumentRow,
+  returnTo?: string,
+): string | null {
+  let href: string | null = null;
   if (row.source_type === "CREDIT_NOTE") {
-    return `/accounts/transactions/credit-notes/${row.source_id}`;
-  }
-  if (
+    href = `/accounts/transactions/credit-notes/${row.source_id}`;
+  } else if (
     row.source_type === "SALES_INVOICE" ||
     row.source_type === "STOCK_TRANSFER_SALES"
   ) {
-    return `/accounts/transactions/invoices/${row.source_id}`;
+    href = `/accounts/transactions/invoices/${row.source_id}`;
   }
-  return null;
+  if (!href) return null;
+  return returnTo ? withReturnTo(href, returnTo) : href;
 }
 
 function isCreditNoteSection(sectionId: string): boolean {
@@ -121,6 +130,12 @@ export function Gstr1SectionInvoicesPageClient({
     "hsn-summary" | "documents-summary" | "grand-total"
   >;
 }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const reportReturnHref = useMemo(
+    () => buildReportReturnHref(pathname, searchParams.toString()),
+    [pathname, searchParams],
+  );
   const filterState = useGstSummaryApiFilters();
   const {
     mounted,
@@ -482,7 +497,7 @@ export function Gstr1SectionInvoicesPageClient({
                       </AccountsTableRow>
                     ) : (
                       visibleRows.map((row) => {
-                        const href = resolveSourceHref(row);
+                        const href = resolveSourceHref(row, reportReturnHref);
                         return (
                           <AccountsTableRow
                             key={row.id}

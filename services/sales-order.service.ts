@@ -698,6 +698,47 @@ export const SalesOrderService = {
     window.URL.revokeObjectURL(url);
   },
 
+  async exportPendingItems(params: {
+    search?: string;
+    ordering?: string;
+    apiFilters?: Record<string, unknown>;
+    /** summary = brief product rollup; detail = SO + each pending product */
+    view?: "summary" | "detail" | "both";
+  }): Promise<void> {
+    const queryParams = new URLSearchParams();
+    if (params.ordering) queryParams.set("ordering", params.ordering);
+    if (params.search) queryParams.set("search", params.search);
+    const view = params.view ?? "summary";
+    queryParams.set("view", view);
+
+    // Prefer endpoints constant; fall back to literal if HMR/cache is stale.
+    const exportPath =
+      API_ENDPOINTS.SALES.SALES_ORDER.EXPORT_PENDING_ITEMS ||
+      "/sales/sales-order/export-pending-items";
+
+    const response = await axiosInstance.post(
+      `${exportPath}?${queryParams.toString()}`,
+      { filters: params.apiFilters ?? {} },
+      { responseType: "blob", timeout: 120000 },
+    );
+
+    const blob = response.data as Blob;
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const stamp = new Date().toISOString().slice(0, 10);
+    link.download =
+      view === "detail"
+        ? `pending_sales_order_detail_${stamp}.xlsx`
+        : view === "both"
+          ? `pending_sales_order_items_${stamp}.xlsx`
+          : `pending_sales_order_summary_${stamp}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  },
+
   async split(
     id: string | number,
     form: SalesOrderFormValues,

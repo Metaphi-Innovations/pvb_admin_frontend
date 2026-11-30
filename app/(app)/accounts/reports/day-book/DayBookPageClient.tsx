@@ -2,8 +2,12 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight } from "lucide-react";
+import {
+  buildReportReturnHref,
+  withReturnTo,
+} from "@/app/(app)/accounts/invoices/invoice-utils";
 import { Button } from "@/components/ui/button";
 import { AccountsPageShell } from "@/components/accounts/AccountsPageShell";
 import { AccountsListingTableCard } from "@/components/accounts/AccountsListingHeader";
@@ -186,7 +190,12 @@ function DayBookLineTable({ voucher }: { voucher: DayBookVoucher }) {
 function DayBookPageContent() {
   const mounted = useClientMounted();
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
+  const reportReturnHref = useMemo(
+    () => buildReportReturnHref(pathname, searchParams.toString()),
+    [pathname, searchParams],
+  );
   const hydrated = useRef(false);
   const appliedDefaults = useRef(false);
 
@@ -894,6 +903,7 @@ function DayBookPageContent() {
                             open={open}
                             unbalanced={unbalanced}
                             onToggle={() => toggleExpanded(voucher.accounting_voucher_id)}
+                            returnTo={reportReturnHref}
                           />
                         );
                       })
@@ -966,12 +976,17 @@ function FragmentRows({
   open,
   unbalanced,
   onToggle,
+  returnTo,
 }: {
   voucher: DayBookVoucher;
   open: boolean;
   unbalanced: boolean;
   onToggle: () => void;
+  returnTo: string;
 }) {
+  const viewHref = voucher.view_href
+    ? withReturnTo(voucher.view_href, returnTo)
+    : null;
   return (
     <>
       <AccountsTableRow className={cn("group", unbalanced && "bg-red-50/40")}>
@@ -1029,8 +1044,8 @@ function FragmentRows({
           {formatMoneyStringOrDash(voucher.total_credit)}
         </AccountsTableCell>
         <AccountsTableCell className="py-2">
-          {voucher.view_href ? (
-            <Link href={voucher.view_href} className="text-xs font-medium text-brand-700 hover:underline">
+          {viewHref ? (
+            <Link href={viewHref} className="text-xs font-medium text-brand-700 hover:underline">
               View
             </Link>
           ) : (

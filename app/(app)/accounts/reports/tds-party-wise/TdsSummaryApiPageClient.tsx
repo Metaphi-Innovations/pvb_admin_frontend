@@ -2,8 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { AlertCircle, X } from "lucide-react";
+import {
+  buildReportReturnHref,
+  withReturnTo,
+} from "@/app/(app)/accounts/invoices/invoice-utils";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -137,15 +141,19 @@ function formatSectionDisplay(row: TdsSummaryApiRow): string {
   return row.tds_section_code ?? row.tds_section_name ?? "—";
 }
 
-function resolveInvoiceHref(row: TdsSummaryApiRow): string | null {
+function resolveInvoiceHref(
+  row: TdsSummaryApiRow,
+  returnTo?: string,
+): string | null {
   if (!row.invoice_id) return null;
+  let href: string | null = null;
   if (row.invoice_type === "SalesInvoice") {
-    return `/accounts/transactions/invoices/${row.invoice_id}`;
+    href = `/accounts/transactions/invoices/${row.invoice_id}`;
+  } else if (row.invoice_type === "PurchaseInvoice") {
+    href = `/accounts/purchase-invoices/${row.invoice_id}`;
   }
-  if (row.invoice_type === "PurchaseInvoice") {
-    return `/accounts/purchase-invoices/${row.invoice_id}`;
-  }
-  return null;
+  if (!href) return null;
+  return returnTo ? withReturnTo(href, returnTo) : href;
 }
 
 function resolvePartyHref(row: TdsSummaryApiRow): string | null {
@@ -233,9 +241,15 @@ function ServerSortTh({
   );
 }
 
-function TdsSummaryRowView({ row }: { row: TdsSummaryApiRow }) {
+function TdsSummaryRowView({
+  row,
+  returnTo,
+}: {
+  row: TdsSummaryApiRow;
+  returnTo: string;
+}) {
   const partyHref = resolvePartyHref(row);
-  const invoiceHref = resolveInvoiceHref(row);
+  const invoiceHref = resolveInvoiceHref(row, returnTo);
   const invoiceDate = row.invoice_date
     ? formatDisplayDate(row.invoice_date, row.invoice_date)
     : "—";
@@ -300,7 +314,12 @@ function TdsSummaryRowView({ row }: { row: TdsSummaryApiRow }) {
 
 export default function TdsSummaryApiPageClient() {
   const mounted = useClientMounted();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
+  const reportReturnHref = useMemo(
+    () => buildReportReturnHref(pathname, searchParams.toString()),
+    [pathname, searchParams],
+  );
   const refreshTick = useAccountsSectionRefresh("journal-vouchers", {
     apiListing: true,
   });
@@ -1107,7 +1126,11 @@ export default function TdsSummaryApiPageClient() {
               </AccountsTableHead>
               <AccountsTableBody>
                 {rows.map((row) => (
-                  <TdsSummaryRowView key={row.id} row={row} />
+                  <TdsSummaryRowView
+                    key={row.id}
+                    row={row}
+                    returnTo={reportReturnHref}
+                  />
                 ))}
               </AccountsTableBody>
               <AccountsTableFoot>
