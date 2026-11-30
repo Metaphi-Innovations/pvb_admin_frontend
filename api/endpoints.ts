@@ -1019,6 +1019,7 @@ export const API_ENDPOINTS = {
         ANNUAL_EXPORT: "/accounts/reports/gst-summary/annual/export",
         OVERVIEW_EXPORT: "/accounts/reports/gst-summary/overview/export",
         GSTR1_EXPORT: "/accounts/reports/gst-summary/gstr1/export",
+        GSTR1_EXPORT_JSON: "/accounts/reports/gst-summary/gstr1/export-json",
         GSTR2A_EXPORT: "/accounts/reports/gst-summary/gstr2a/export",
         GSTR2B_EXPORT: "/accounts/reports/gst-summary/gstr2b/export",
       },

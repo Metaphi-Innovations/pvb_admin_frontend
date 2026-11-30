@@ -296,21 +296,22 @@ export function Gstr1SectionInvoicesPageClient({
               {result.unsupported_reason ||
                 "Not supported by current PVB transaction model."}
             </p>
-            {(sectionId === "b2c-small" || sectionId === "b2c-large") && (
-              <p className="text-xs text-muted-foreground">
-                B2CL/B2CS threshold subdivision is not implemented. Use generic
-                B2C data from the GSTR-1 hub where available.
-              </p>
-            )}
           </div>
         ) : result ? (
           <>
             {header && <Gstr1ReportHeaderBlock header={header} />}
 
+            {sectionId === "b2c-large" && (
+              <p className="text-[11px] text-muted-foreground">
+                B2CL: interstate supplies to unregistered persons above the
+                applicable invoice-value threshold (₹1,00,000 from Aug 2024;
+                ₹2,50,000 earlier).
+              </p>
+            )}
             {sectionId === "b2c-small" && (
               <p className="text-[11px] text-muted-foreground">
-                Showing generic B2C (unregistered / no GSTIN). Statutory
-                B2CL/B2CS threshold classification is not applied.
+                B2CS: unregistered supplies other than B2CL (intra-state, or
+                interstate at/below the applicable threshold).
               </p>
             )}
 
