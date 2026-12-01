@@ -27,7 +27,10 @@ export interface SalesRegisterItemFields {
     name: string;
   };
   hsn_sac: string | null;
+  /** Unit qty (pieces) — SalesInvoiceItem.quantity. */
   quantity: string;
+  /** Batch number from item / dispatch batch_snapshot. */
+  batch_number: string | null;
   total_cases: string;
   qty_kg_ltr: string;
   uom: string | null;

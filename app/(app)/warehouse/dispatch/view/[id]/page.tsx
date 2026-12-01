@@ -506,7 +506,12 @@ export default function ViewDispatchPage() {
                           {resolveProductSku({
                             sku: p.product?.sku,
                             product_code: p.product?.product_code,
-                            product_snapshot: p.product_snapshot,
+                            product_snapshot:
+                              p.product_snapshot ||
+                              p.packing_done_product?.product_snapshot ||
+                              p.packing_done_product?.packing_list_product
+                                ?.product_snapshot,
+                            product: p.product,
                           })}
                         </td>
                         <td className="py-3 px-3 text-xs text-center">

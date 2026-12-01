@@ -35,7 +35,9 @@ export function AccountsListingFilterCard({
     <div className={cn(ACCOUNTS_LISTING_FILTER_CARD_CLASS, className)}>
       <div className="accounts-report-filter-stack">{children}</div>
       {actions ? (
-        <div className="ml-auto flex items-end gap-1.5 flex-shrink-0 self-end">{actions}</div>
+        <div className="accounts-listing-filter-actions">
+          <div className="flex items-end gap-1.5">{actions}</div>
+        </div>
       ) : null}
     </div>
   );

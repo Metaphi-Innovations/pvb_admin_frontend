@@ -212,6 +212,12 @@
     line-height: 16px;
     @apply text-foreground placeholder:text-xs placeholder:text-muted-foreground;
     @apply border border-border rounded-md bg-background px-2;
+    transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+  }
+
+  .accounts-filter-control:hover:not(:disabled):not(:focus-visible) {
+    border-color: #d1d5db;
+    background-color: #fafafa;
   }
 
   /* Radix Select in accounts filters — override default h-10 / text-sm / line-clamp-1 */
@@ -657,16 +663,40 @@
     @apply flex flex-col flex-1 min-h-0 gap-2;
   }
 
+  /* Compact toolbar: filters left (wrap), actions pinned right — keep inset from edges */
   .accounts-listing-filter-card {
     background-color: #ffffff;
     border: 1px solid #E5E7EB;
-    border-radius: 8px;
-    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-    @apply flex-shrink-0 flex flex-col gap-1.5 px-2 py-1.5 w-full min-w-0;
+    border-radius: 10px;
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+    @apply flex-shrink-0 flex flex-row flex-nowrap items-end gap-x-3 gap-y-2 px-5 py-3 w-full min-w-0;
   }
 
   .accounts-listing-filter-card > .accounts-report-filter-stack {
-    @apply flex flex-wrap items-end gap-x-2 gap-y-1.5 w-full min-w-0;
+    @apply flex flex-wrap items-end gap-x-2.5 gap-y-2 min-w-0 flex-1;
+  }
+
+  .accounts-listing-filter-actions {
+    @apply flex items-end flex-shrink-0 self-stretch;
+    margin-left: auto;
+    padding-left: 0.75rem;
+    border-left: 1px solid #E5E7EB;
+  }
+
+  @media (max-width: 768px) {
+    .accounts-listing-filter-card {
+      flex-wrap: wrap;
+    }
+
+    .accounts-listing-filter-actions {
+      width: 100%;
+      margin-left: 0;
+      padding-left: 0;
+      padding-top: 0.25rem;
+      border-left: none;
+      border-top: 1px solid #E5E7EB;
+      justify-content: flex-end;
+    }
   }
 
   .accounts-listing-filter-card [role="combobox"] {
@@ -686,6 +716,13 @@
     -webkit-line-clamp: unset !important;
     overflow: visible !important;
     white-space: nowrap;
+  }
+
+  .accounts-listing-filter-card .accounts-filter-control:focus-visible,
+  .accounts-listing-filter-card [role="combobox"]:focus-visible {
+    border-color: #f59a23;
+    box-shadow: 0 0 0 2px rgb(245 154 35 / 0.18);
+    outline: none;
   }
 
   .accounts-listing-table-card {

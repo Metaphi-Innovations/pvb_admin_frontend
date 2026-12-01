@@ -50,7 +50,7 @@ export function ReportMultiSelect({
     values,
     options,
     entityName,
-    allLabel ?? placeholder ?? `All ${entityName}s`,
+    allLabel ?? placeholder,
   );
 
   const filtered = useMemo(() => {
@@ -111,7 +111,10 @@ export function ReportMultiSelect({
             className={cn(
               ACCOUNTS_FILTER_CONTROL_CLASS,
               "mt-0 w-full px-2.5 text-left inline-flex items-center justify-between gap-1.5",
-              "border border-border rounded-lg bg-background hover:bg-muted/30 transition-colors",
+              "border rounded-md bg-background transition-colors",
+              values.length > 0
+                ? "border-brand-300 bg-brand-50/50 hover:bg-brand-50"
+                : "border-border hover:bg-muted/30",
               "disabled:opacity-50 disabled:pointer-events-none",
             )}
           >
@@ -144,7 +147,10 @@ export function ReportMultiSelect({
             </span>
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] min-w-[260px] p-0">
+        <PopoverContent
+          align="start"
+          className="p-0 w-fit min-w-[var(--radix-popover-trigger-width)] max-w-[min(100vw-1.5rem,24rem)]"
+        >
           <div className="p-2 border-b border-border">
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-[7px] text-muted-foreground pointer-events-none" />
@@ -170,7 +176,7 @@ export function ReportMultiSelect({
               )}
             </div>
           ) : null}
-          <div className="max-h-[240px] overflow-y-auto py-1">
+          <div className="max-h-[280px] overflow-y-auto py-1">
             {filtered.length === 0 ? (
               <p className="px-3 py-4 text-xs text-muted-foreground text-center">No options found</p>
             ) : grouped && groupedOptions ? (
@@ -219,20 +225,21 @@ function OptionRow({
     <button
       type="button"
       onClick={onToggle}
+      title={option.label}
       className={cn(
-        "w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left rounded-sm transition-colors",
+        "flex w-full items-start gap-2 px-3 py-1.5 text-xs text-left rounded-sm transition-colors",
         selected ? "bg-brand-50 text-brand-800" : "hover:bg-muted/60 text-foreground",
       )}
     >
       <span
         className={cn(
-          "w-3.5 h-3.5 rounded border flex items-center justify-center flex-shrink-0",
+          "w-3.5 h-3.5 mt-0.5 rounded border flex items-center justify-center flex-shrink-0",
           selected ? "bg-brand-600 border-brand-600" : "border-border bg-background",
         )}
       >
         {selected && <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />}
       </span>
-      <span className="truncate flex-1">{option.label}</span>
+      <span className="whitespace-nowrap leading-snug pr-1">{option.label}</span>
     </button>
   );
 }

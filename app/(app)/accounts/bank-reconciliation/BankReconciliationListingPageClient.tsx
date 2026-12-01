@@ -315,6 +315,12 @@ export default function BankReconciliationListingPageClient() {
     setPage(1);
   }, []);
 
+  const hasActiveFilters =
+    Boolean(search.trim()) ||
+    accountTypes.length > 0 ||
+    Boolean(dateFrom) ||
+    Boolean(dateTo);
+
   const handleExportExcel = useCallback(() => {
     const headers = [
       "Bank Name",
@@ -446,7 +452,11 @@ export default function BankReconciliationListingPageClient() {
                     initialPreset="this_year"
                   />
                 )}
-                <ReportFilterResetButton onClick={handleReset} />
+                <ReportFilterResetButton
+                  onClick={handleReset}
+                  showOnlyWhenActive
+                  active={hasActiveFilters}
+                />
                 <Button
                   type="button"
                   size="sm"

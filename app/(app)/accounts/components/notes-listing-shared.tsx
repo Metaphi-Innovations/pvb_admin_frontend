@@ -68,6 +68,8 @@ export function NotesListHeaderActions({
   onRefresh,
   onExportExcel,
   onExportPdf,
+  onExportExcelItemWise,
+  onExportPdfItemWise,
   exportDisabled,
   createLabel,
   onCreate,
@@ -75,6 +77,8 @@ export function NotesListHeaderActions({
   onRefresh: () => void;
   onExportExcel?: () => void;
   onExportPdf?: () => void;
+  onExportExcelItemWise?: () => void;
+  onExportPdfItemWise?: () => void;
   exportDisabled?: boolean;
   createLabel: string;
   onCreate: () => void;
@@ -91,10 +95,12 @@ export function NotesListHeaderActions({
       >
         <RefreshCw className="w-3.5 h-3.5" />
       </Button>
-      {(onExportExcel || onExportPdf) && (
+      {(onExportExcel || onExportPdf || onExportExcelItemWise || onExportPdfItemWise) && (
         <AccountsExportMenu
           onExcel={onExportExcel}
           onPdf={onExportPdf}
+          onExcelItemWise={onExportExcelItemWise}
+          onPdfItemWise={onExportPdfItemWise}
           disabled={exportDisabled}
         />
       )}
