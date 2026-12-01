@@ -284,37 +284,65 @@ function buildChallanProductSubLines(item: any): string[] {
     ),
   );
 
-  const packSizeRaw = pickFirst(
+  const packingListSnap = readRecord(packingListProduct.product_snapshot);
+  const sku = pickFirst(
+    product.sku,
+    productSnapshot.sku,
+    productSnapshot.SKU,
+    productSnapshot.product_sku,
+    packingProduct.sku,
+    packingListProduct.sku,
+    packingListSnap.sku,
+    packingListSnap.SKU,
+    packingListSnap.product_sku,
+    item?.sku,
+    item?.SKU,
+  );
+
+  // SKU Size = pack size label (5kg / 1lt), never packing unit (CASE).
+  const labeledSkuSize = pickFirst(
     batchSnap.sku_size,
     batchSnap.skuSize,
     batchSnap.pack_size_label,
     productSnapshot.sku_size,
     product.sku_size,
+  );
+  const packSizeRaw = pickFirst(
     product.pack_size,
     productSnapshot.pack_size,
+    product.unit_size,
+    productSnapshot.unit_size,
     packingProduct.pack_size,
   );
-  const packingUnit = pickFirst(
-    product.packing_unit,
-    productSnapshot.packing_unit,
+  const baseUnit = pickFirst(
     product.unit,
     productSnapshot.unit,
-    batchSnap.packing_unit,
+    product.base_unit,
+    productSnapshot.base_unit,
+    product.mou,
+    productSnapshot.mou,
+    packingProduct.unit,
   );
   let skuSize = "";
-  if (packSizeRaw) {
+  if (labeledSkuSize && /[a-zA-Z]/.test(labeledSkuSize) && /\d/.test(labeledSkuSize)) {
+    skuSize = labeledSkuSize;
+  } else if (sku && /[a-zA-Z]/.test(sku) && /\d/.test(sku)) {
+    // Product master SKU values are size labels (5kg, 1lt, 500ml).
+    skuSize = sku;
+  } else if (packSizeRaw) {
     // If snapshot already has a full label like "500 mL", keep it.
     if (/[a-zA-Z]/.test(packSizeRaw) && /\d/.test(packSizeRaw)) {
       skuSize = packSizeRaw;
     } else {
       const n = Number(packSizeRaw);
       skuSize = Number.isFinite(n)
-        ? `${n}${packingUnit ? ` ${packingUnit}` : ""}`.trim()
-        : `${packSizeRaw}${packingUnit ? ` ${packingUnit}` : ""}`.trim();
+        ? `${n}${baseUnit ? ` ${baseUnit}` : ""}`.trim()
+        : `${packSizeRaw}${baseUnit ? ` ${baseUnit}` : ""}`.trim();
     }
   }
 
   const lines: string[] = [];
+  if (sku) lines.push(`SKU: ${sku}`);
   if (batchNo) lines.push(`Batch No.: ${batchNo}`);
   if (mfg || exp) {
     const parts = [
@@ -323,7 +351,14 @@ function buildChallanProductSubLines(item: any): string[] {
     ].filter(Boolean);
     lines.push(parts.join(" | "));
   }
-  if (skuSize) lines.push(`SKU Size: ${skuSize}`);
+  // Avoid duplicating the same size under both SKU and SKU Size.
+  if (
+    skuSize &&
+    skuSize.replace(/\s+/g, "").toLowerCase() !==
+      sku.replace(/\s+/g, "").toLowerCase()
+  ) {
+    lines.push(`SKU Size: ${skuSize}`);
+  }
   return lines;
 }
 
@@ -499,19 +534,20 @@ function lineQtyCase(line: DeliveryChallanLineItem): number {
 
 function buildDcColumns(withGoodsValue: boolean): PdfTableColumn[] {
   const base: PdfTableColumn[] = [
-    { key: "sr", header: "Sr", width: "4%", align: "center" },
-    { key: "productCode", header: "Product Code", width: "10%", align: "center", nowrap: true },
-    { key: "productName", header: "Product Name", width: withGoodsValue ? "26%" : "34%" },
-    { key: "hsn", header: "HSN", width: "8%", align: "center", nowrap: true },
-    { key: "qtyCase", header: "Qty (Case)", width: "9%", numeric: true },
-    { key: "unitsPerCase", header: "Units/Case", width: "10%", align: "center" },
-    { key: "totalUnits", header: "Total Units", width: "10%", numeric: true },
+    { key: "sr", header: "Sr", width: "3%", align: "center" },
+    { key: "productCode", header: "Product Code", width: "9%", align: "center", nowrap: true },
+    { key: "productName", header: "Product Name", width: withGoodsValue ? "24%" : "32%" },
+    // 8-digit HSN needs ~10%+ at ERP print font; was overflowing Qty (Case).
+    { key: "hsn", header: "HSN", width: "10%", align: "center", nowrap: true },
+    { key: "qtyCase", header: "Qty (Case)", width: "8%", numeric: true },
+    { key: "unitsPerCase", header: "Units/Case", width: "9%", align: "center" },
+    { key: "totalUnits", header: "Total Units", width: "9%", numeric: true },
   ];
   if (!withGoodsValue) return base;
   return [
     ...base,
-    { key: "rate", header: "Rate/Unit (₹)", width: "12%", numeric: true },
-    { key: "amount", header: "Value (₹)", width: "14%", numeric: true },
+    { key: "rate", header: "Rate/Unit (₹)", width: "11%", numeric: true },
+    { key: "amount", header: "Value (₹)", width: "13%", numeric: true },
   ];
 }
 
@@ -575,16 +611,18 @@ export function buildDeliveryChallanHtml(
 
   const summaryBlock = withGoodsValue
     ? `<div class="dc-summary">
-        ${renderParamverseSectionTitle("Summary")}
-        ${renderSummaryRows([
-          { label: "Total Items", value: String(data.lines.length) },
-          { label: "Total Quantity", value: formatQty(totalUnits) },
-          {
-            label: "Total Amount",
-            value: formatCurrency(totalAmount),
-            strong: true,
-          },
-        ])}
+        <div class="dc-summary-keep">
+          ${renderParamverseSectionTitle("Summary")}
+          ${renderSummaryRows([
+            { label: "Total Items", value: String(data.lines.length) },
+            { label: "Total Quantity", value: formatQty(totalUnits) },
+            {
+              label: "Total Amount",
+              value: formatCurrency(totalAmount),
+              strong: true,
+            },
+          ])}
+        </div>
       </div>`
     : "";
 
@@ -703,6 +741,30 @@ export function buildDeliveryChallanHtml(
         border-bottom: none;
         background: transparent;
         padding: 6px 2px 2px;
+      }
+      /* Keep SUMMARY + totals on one page (Chromium needs inline-block for break-inside). */
+      .dc-bottom,
+      .dc-summary,
+      .dc-summary-keep,
+      .dc-sign {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .dc-summary-keep {
+        display: inline-block;
+        width: 100%;
+        vertical-align: top;
+      }
+      .dc-summary .pv-summary,
+      .dc-summary .pv-summary tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      /* Keep HSN / Product Code inside column borders. */
+      table.pv-table td.pv-nowrap {
+        overflow: hidden !important;
+        text-overflow: clip;
+        word-break: normal;
       }
     `,
   });

@@ -606,8 +606,20 @@ function RowActions({
   const showMoreMenu = showSendEmail || row.canCancel || cancelBlocked;
 
   const handleOfficialError = (error: unknown, fallback: string) => {
-    const err = error as { response?: { data?: { message?: string } }; message?: string };
-    alert(err?.response?.data?.message || err?.message || fallback);
+    const err = error as {
+      response?: { data?: { message?: string } };
+      message?: string;
+      code?: string;
+    };
+    const raw = err?.response?.data?.message || err?.message || fallback;
+    const timedOut =
+      err?.code === "ECONNABORTED" ||
+      /timeout of \d+ms exceeded/i.test(String(raw));
+    alert(
+      timedOut
+        ? "PDF generation is taking longer than expected. Please try again in a moment."
+        : raw,
+    );
   };
 
   return (

@@ -45,7 +45,10 @@ export function AccountsClearAllColumnFiltersButton({
       type="button"
       variant="outline"
       size="sm"
-      className={cn("h-8 text-xs gap-1 px-2.5 shrink-0", className)}
+      className={cn(
+        "h-8 text-xs gap-1 px-2.5 shrink-0 border-border bg-white hover:bg-muted/40",
+        className,
+      )}
       onClick={handleClear}
     >
       <X className="w-3.5 h-3.5" />
@@ -77,7 +80,10 @@ export function AccountsClearListingFiltersButton({
       type="button"
       variant="outline"
       size="sm"
-      className={cn("h-8 text-xs gap-1 px-2.5 shrink-0", className)}
+      className={cn(
+        "h-8 text-xs gap-1 px-2.5 shrink-0 border-border bg-white hover:bg-muted/40",
+        className,
+      )}
       onClick={() => {
         ctx?.clearAllColumnFilters();
         ctx?.removeSort();

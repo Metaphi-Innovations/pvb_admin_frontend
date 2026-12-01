@@ -74,8 +74,25 @@ export type CreditNoteListApiRow = {
     customer_code?: string | null;
     customer_name?: string | null;
     pan_no?: string | null;
+    gstin_no?: string | null;
+    sales_man?: {
+      user_id?: string;
+      first_name?: string | null;
+      last_name?: string | null;
+    } | null;
+    branches?: Array<{
+      billing_state?: string | null;
+      sales_man?: {
+        user_id?: string;
+        first_name?: string | null;
+        last_name?: string | null;
+      } | null;
+    }>;
   } | null;
   customer_snapshot?: Record<string, unknown> | null;
+  billing_address_snapshot?: Record<string, unknown> | null;
+  place_of_supply_snapshot?: Record<string, unknown> | null;
+  warehouse_snapshot?: Record<string, unknown> | null;
   warehouse?: {
     warehouse_id?: string;
     warehouse_name?: string | null;
@@ -90,6 +107,31 @@ export type CreditNoteListApiRow = {
     reference_type?: string | null;
     reference_code?: string | null;
   }>;
+  /** Aggregated from product lines (units ÷ packing). */
+  total_cases?: string | number | null;
+  /** Sum of line quantities in base units. */
+  qty_units?: string | number | null;
+  /** Aggregated weight/volume from packing + net weight. */
+  qty_kg_ltr?: string | number | null;
+  lines?: CreditNoteListApiLine[];
+};
+
+export type CreditNoteListApiLine = {
+  line_number?: number | null;
+  description?: string | null;
+  product_code?: string | null;
+  product_name?: string | null;
+  hsn_code?: string | null;
+  batch_no?: string | null;
+  ledger_name?: string | null;
+  quantity?: string | number | null;
+  total_cases?: string | number | null;
+  qty_kg_ltr?: string | number | null;
+  taxable_amount?: string | number | null;
+  cgst_amount?: string | number | null;
+  sgst_amount?: string | number | null;
+  igst_amount?: string | number | null;
+  line_total?: string | number | null;
 };
 
 export type PendingCreditNoteListApiRow = {

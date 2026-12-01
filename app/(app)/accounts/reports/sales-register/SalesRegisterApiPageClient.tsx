@@ -129,6 +129,7 @@ const CLIENT_FILTER_COLUMNS = new Set([
   "product_code",
   "product_name",
   "hsn_sac",
+  "batch_number",
 ]);
 
 function selectedColumnValues(
@@ -164,6 +165,8 @@ function getSalesRegisterFilterCell(
       return row.item?.product.name || "";
     case "hsn_sac":
       return row.item?.hsn_sac || "";
+    case "batch_number":
+      return row.item?.batch_number || "";
     default:
       return "";
   }
@@ -726,6 +729,7 @@ export default function SalesRegisterApiPageClient() {
       "product_code",
       "product_name",
       "hsn_sac",
+      "batch_number",
     ] as const;
     const out: Record<string, ColumnValueOption[]> = {
       status: STATUS_OPTIONS.map((s) => ({ value: s.value, count: 0 })),
@@ -784,6 +788,9 @@ export default function SalesRegisterApiPageClient() {
   const pagination = report?.pagination;
   const totalRows = pagination?.total_rows ?? 0;
   const itemWise = rowGrain === "ITEM";
+  const defaultFyId = filtersConfig?.defaults.financial_year_id ?? "";
+  const defaultFromDate = filtersConfig?.defaults.from_date ?? "";
+  const defaultToDate = filtersConfig?.defaults.to_date ?? "";
   const hasActiveFilters =
     branchIds.length > 0 ||
     warehouseIds.length > 0 ||
@@ -796,6 +803,9 @@ export default function SalesRegisterApiPageClient() {
     Boolean(invoiceNo.trim()) ||
     gstTypes.length > 0 ||
     rowGrain !== "INVOICE" ||
+    (defaultFyId ? financialYearId !== defaultFyId : false) ||
+    (defaultFromDate ? dateFrom !== defaultFromDate : false) ||
+    (defaultToDate ? dateTo !== defaultToDate : false) ||
     Object.values(columnFilters).some(
       (f) => f?.selectedValues && f.selectedValues.length > 0,
     );
@@ -1026,6 +1036,7 @@ export default function SalesRegisterApiPageClient() {
               value={invoiceNo}
               onChange={setInvoiceNo}
               placeholder="Invoice number…"
+              className="min-w-[160px] w-[180px] max-w-[180px] flex-none basis-auto"
             />
             <ReportStateMultiFilter
               values={stateCodes}
@@ -1202,7 +1213,7 @@ export default function SalesRegisterApiPageClient() {
           </div>
         ) : (
           <>
-            <AccountsTable minWidth={itemWise ? 2320 : 1880}>
+            <AccountsTable minWidth={itemWise ? 2580 : 1880}>
               <AccountsTableHead>
                 <AccountsTableHeadRow>
                   <AccountsTableHeadCell
@@ -1296,6 +1307,12 @@ export default function SalesRegisterApiPageClient() {
                         sortable={false}
                         {...filterableProps("hsn_sac")}
                       />
+                      <AccountsColumnHeader
+                        label="Batch No."
+                        colKey="batch_number"
+                        sortable={false}
+                        {...filterableProps("batch_number")}
+                      />
                     </>
                   ) : null}
                   <AccountsTableHeadCell
@@ -1305,6 +1322,15 @@ export default function SalesRegisterApiPageClient() {
                   >
                     Total Cases
                   </AccountsTableHeadCell>
+                  {itemWise ? (
+                    <AccountsTableHeadCell
+                      uppercase
+                      align="right"
+                      className="whitespace-nowrap"
+                    >
+                      Unit Qty
+                    </AccountsTableHeadCell>
+                  ) : null}
                   <AccountsTableHeadCell
                     uppercase
                     align="right"
@@ -1543,12 +1569,25 @@ function SummaryFooterRow({
       >
         {label}
       </AccountsTableCell>
+      {itemWise ? (
+        <AccountsTableCell className="text-xs whitespace-nowrap">
+          —
+        </AccountsTableCell>
+      ) : null}
       <AccountsTableCell
         align="right"
         className="text-xs tabular-nums font-semibold whitespace-nowrap"
       >
         —
       </AccountsTableCell>
+      {itemWise ? (
+        <AccountsTableCell
+          align="right"
+          className="text-xs tabular-nums font-semibold whitespace-nowrap"
+        >
+          —
+        </AccountsTableCell>
+      ) : null}
       <AccountsTableCell
         align="right"
         className="text-xs tabular-nums font-semibold whitespace-nowrap"
@@ -1728,6 +1767,9 @@ function SalesRegisterRowView({
           <AccountsTableCell mono className="text-xs whitespace-nowrap">
             {row.item?.hsn_sac || "—"}
           </AccountsTableCell>
+          <AccountsTableCell mono className="text-xs whitespace-nowrap">
+            {row.item?.batch_number || "—"}
+          </AccountsTableCell>
         </>
       ) : null}
       <AccountsTableCell
@@ -1736,6 +1778,14 @@ function SalesRegisterRowView({
       >
         {totalCases || "—"}
       </AccountsTableCell>
+      {itemWise ? (
+        <AccountsTableCell
+          align="right"
+          className="text-xs tabular-nums whitespace-nowrap"
+        >
+          {row.item?.quantity || "—"}
+        </AccountsTableCell>
+      ) : null}
       <AccountsTableCell
         align="right"
         className="text-xs tabular-nums whitespace-nowrap"

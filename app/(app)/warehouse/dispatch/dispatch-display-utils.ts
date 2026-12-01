@@ -26,6 +26,9 @@ export function resolveProductSku(product: {
     (typeof snap.sku === "string" ? snap.sku : null) ||
     (typeof snap.SKU === "string" ? snap.SKU : null) ||
     getSnapshotField(product.product_snapshot, "sku", "SKU", "product_sku") ||
+    product.product_code ||
+    product.product?.product_code ||
+    getSnapshotField(product.product_snapshot, "product_code") ||
     "—"
   );
 }

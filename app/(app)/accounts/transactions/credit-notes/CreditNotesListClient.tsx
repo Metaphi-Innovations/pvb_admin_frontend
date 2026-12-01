@@ -46,6 +46,14 @@ import {
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useAccountsSectionRefresh } from "@/lib/accounts/use-accounts-section-refresh";
 import { formatDisplayDate, toIsoDateOnly } from "@/lib/accounts/date-display";
+import {
+  escapeHtml,
+  exportTabularReportToPdf,
+  formatExportAmount,
+  resolveReportPeriod,
+  todayExportDateSuffix,
+  type ReportHeaderOptions,
+} from "@/lib/accounts/report-export-presentation";
 import { accountsBreadcrumb } from "@/lib/accounts/accounts-nav";
 import { useClientMounted } from "@/lib/use-client-mounted";
 import type { StatusKey } from "@/lib/tokens";
@@ -77,6 +85,7 @@ import { PendingCreditNotesPanel } from "../../credit-notes/components/PendingCr
 import {
   CreditNoteListApi,
   creditNoteListApiError,
+  type CreditNoteListApiLine,
   type CreditNoteListApiRow,
 } from "../../credit-notes/credit-note-list-api";
 import {
@@ -109,14 +118,38 @@ const CN_SOURCE_LABELS: Record<string, string> = {
   NEAR_EXPIRY: "Near Expiry",
 };
 
+type CreditNoteListLine = {
+  lineNumber: number;
+  description: string;
+  productCode: string;
+  productName: string;
+  hsnCode: string;
+  batchNo: string;
+  ledgerName: string;
+  qtyUnits: number;
+  totalCases: number;
+  qtyKgLtr: number;
+  taxableValue: number;
+  cgstAmount: number;
+  sgstAmount: number;
+  igstAmount: number;
+  lineTotal: number;
+};
+
 type CreditNoteListRow = {
   credit_note_id: string;
   cn_number: string;
   source_type: string;
   invoiceNos: string[];
   customerName: string;
+  customerGstin: string;
   panNo: string;
+  customerState: string;
+  tmName: string;
   warehouse: string;
+  totalCases: number;
+  qtyUnits: number;
+  qtyKgLtr: number;
   creditNoteDate: string;
   taxableValue: number;
   cgstAmount: number;
@@ -124,6 +157,7 @@ type CreditNoteListRow = {
   igstAmount: number;
   currentCreditAmount: number;
   status: string;
+  lines: CreditNoteListLine[];
 };
 
 function uniqueInvoiceCodes(raw: CreditNoteListApiRow): string[] {
@@ -150,28 +184,100 @@ function toDate(value: unknown): string {
   return toIsoDateOnly(value);
 }
 
+function snapshotField(
+  snap: Record<string, unknown> | null | undefined,
+  ...keys: string[]
+): string {
+  if (!snap || typeof snap !== "object") return "";
+  for (const key of keys) {
+    const value = snap[key];
+    if (value == null) continue;
+    const text = String(value).trim();
+    if (text) return text;
+  }
+  return "";
+}
+
+function userDisplayName(
+  user?: {
+    first_name?: string | null;
+    last_name?: string | null;
+  } | null,
+): string {
+  if (!user) return "";
+  return [user.first_name, user.last_name]
+    .map((part) => String(part || "").trim())
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+}
+
+function mapCreditNoteListLine(raw: CreditNoteListApiLine): CreditNoteListLine {
+  return {
+    lineNumber: toNum(raw.line_number),
+    description: String(raw.description || "").trim(),
+    productCode: String(raw.product_code || "").trim(),
+    productName: String(raw.product_name || "").trim(),
+    hsnCode: String(raw.hsn_code || "").trim(),
+    batchNo: String(raw.batch_no || "").trim(),
+    ledgerName: String(raw.ledger_name || "").trim(),
+    qtyUnits: toNum(raw.quantity),
+    totalCases: toNum(raw.total_cases),
+    qtyKgLtr: toNum(raw.qty_kg_ltr),
+    taxableValue: toNum(raw.taxable_amount),
+    cgstAmount: toNum(raw.cgst_amount),
+    sgstAmount: toNum(raw.sgst_amount),
+    igstAmount: toNum(raw.igst_amount),
+    lineTotal: toNum(raw.line_total),
+  };
+}
+
 function mapCreditNoteListRow(raw: CreditNoteListApiRow): CreditNoteListRow {
-  const snap = raw.customer_snapshot;
-  const panFromSnap =
-    snap && typeof snap === "object"
-      ? String(
-          (snap as Record<string, unknown>).pan_no ||
-            (snap as Record<string, unknown>).pan_number ||
-            (snap as Record<string, unknown>).pan ||
-            "",
-        ).trim()
-      : "";
+  const customerSnap = raw.customer_snapshot;
+  const billingSnap = raw.billing_address_snapshot;
+  const posSnap = raw.place_of_supply_snapshot;
+  const mainBranch = raw.customer?.branches?.[0];
+
+  const panFromSnap = snapshotField(customerSnap, "pan_no", "pan_number", "pan");
   const panNo = String(raw.customer?.pan_no || panFromSnap || "")
     .trim()
     .toUpperCase();
+
+  const gstinFromSnap = snapshotField(customerSnap, "gstin_no", "gstin", "gst_number");
+  const customerGstin = String(raw.customer?.gstin_no || gstinFromSnap || "")
+    .trim()
+    .toUpperCase();
+
+  const customerState =
+    snapshotField(posSnap, "customer_state", "state_name", "state") ||
+    snapshotField(billingSnap, "state", "billing_state") ||
+    String(mainBranch?.billing_state || "").trim();
+
+  const tmFromSnap = snapshotField(
+    customerSnap,
+    "sales_man_name",
+    "salesperson_name",
+    "tm_name",
+  );
+  const tmName =
+    userDisplayName(raw.customer?.sales_man) ||
+    userDisplayName(mainBranch?.sales_man) ||
+    tmFromSnap;
+
   return {
     credit_note_id: raw.credit_note_id,
     cn_number: raw.cn_number || "—",
     source_type: raw.source_type || "",
     invoiceNos: uniqueInvoiceCodes(raw),
     customerName: raw.customer?.customer_name || "",
+    customerGstin,
     panNo,
+    customerState,
+    tmName,
     warehouse: raw.warehouse?.warehouse_name || "",
+    totalCases: toNum(raw.total_cases),
+    qtyUnits: toNum(raw.qty_units),
+    qtyKgLtr: toNum(raw.qty_kg_ltr),
     creditNoteDate: toDate(raw.cn_date),
     taxableValue: toNum(raw.taxable_amount),
     cgstAmount: toNum(raw.cgst_amount),
@@ -179,6 +285,7 @@ function mapCreditNoteListRow(raw: CreditNoteListApiRow): CreditNoteListRow {
     igstAmount: toNum(raw.igst_amount),
     currentCreditAmount: toNum(raw.cn_amount),
     status: raw.status || "",
+    lines: (raw.lines ?? []).map(mapCreditNoteListLine),
   };
 }
 
@@ -314,27 +421,316 @@ function computeTabCounts(
   };
 }
 
-async function exportCreditNoteListRows(rows: CreditNoteListRow[]): Promise<void> {
+const CREDIT_NOTE_EXPORT_COLUMNS = [
+  { label: "Credit Note Date" },
+  { label: "Credit Note No." },
+  { label: "Source" },
+  { label: "Against Invoice" },
+  { label: "Customer" },
+  { label: "Customer GSTIN" },
+  { label: "PAN No." },
+  { label: "Customer State" },
+  { label: "TM Name" },
+  { label: "Warehouse" },
+  { label: "Total Cases" },
+  { label: "Qty in Units" },
+  { label: "Qty in kg/ltr" },
+  { label: "Taxable Value" },
+  { label: "CGST" },
+  { label: "SGST" },
+  { label: "IGST" },
+  { label: "Total" },
+  { label: "Status" },
+] as const;
+
+function creditNoteExportCells(r: CreditNoteListRow): Record<(typeof CREDIT_NOTE_EXPORT_COLUMNS)[number]["label"], string | number> {
+  return {
+    "Credit Note Date": formatDisplayDate(r.creditNoteDate),
+    "Credit Note No.": r.cn_number,
+    Source: sourceLabel(r.source_type),
+    "Against Invoice": r.invoiceNos.join(", ") || "—",
+    Customer: r.customerName,
+    "Customer GSTIN": r.customerGstin || "—",
+    "PAN No.": r.panNo || "—",
+    "Customer State": r.customerState || "—",
+    "TM Name": r.tmName || "—",
+    Warehouse: r.warehouse || "—",
+    "Total Cases": r.totalCases,
+    "Qty in Units": r.qtyUnits,
+    "Qty in kg/ltr": r.qtyKgLtr,
+    "Taxable Value": r.taxableValue,
+    CGST: r.cgstAmount,
+    SGST: r.sgstAmount,
+    IGST: r.igstAmount,
+    Total: r.currentCreditAmount,
+    Status: r.status.replaceAll("_", " "),
+  };
+}
+
+const CREDIT_NOTE_ITEM_EXPORT_COLUMNS = [
+  { label: "Credit Note Date" },
+  { label: "Credit Note No." },
+  { label: "Source" },
+  { label: "Against Invoice" },
+  { label: "Customer" },
+  { label: "Customer GSTIN" },
+  { label: "PAN No." },
+  { label: "Customer State" },
+  { label: "TM Name" },
+  { label: "Warehouse" },
+  { label: "Line No." },
+  { label: "Product Code" },
+  { label: "Product Name" },
+  { label: "HSN / SAC" },
+  { label: "Batch No." },
+  { label: "Particulars / Ledger" },
+  { label: "Total Cases" },
+  { label: "Qty in Units" },
+  { label: "Qty in kg/ltr" },
+  { label: "Taxable Value" },
+  { label: "CGST" },
+  { label: "SGST" },
+  { label: "IGST" },
+  { label: "Line Total" },
+  { label: "Status" },
+] as const;
+
+function creditNoteItemExportCells(
+  r: CreditNoteListRow,
+  line?: CreditNoteListLine,
+): Record<(typeof CREDIT_NOTE_ITEM_EXPORT_COLUMNS)[number]["label"], string | number> {
+  const productLabel =
+    line?.productName ||
+    line?.description ||
+    line?.ledgerName ||
+    "—";
+  return {
+    "Credit Note Date": formatDisplayDate(r.creditNoteDate),
+    "Credit Note No.": r.cn_number,
+    Source: sourceLabel(r.source_type),
+    "Against Invoice": r.invoiceNos.join(", ") || "—",
+    Customer: r.customerName,
+    "Customer GSTIN": r.customerGstin || "—",
+    "PAN No.": r.panNo || "—",
+    "Customer State": r.customerState || "—",
+    "TM Name": r.tmName || "—",
+    Warehouse: r.warehouse || "—",
+    "Line No.": line?.lineNumber || "—",
+    "Product Code": line?.productCode || "—",
+    "Product Name": productLabel,
+    "HSN / SAC": line?.hsnCode || "—",
+    "Batch No.": line?.batchNo || "—",
+    "Particulars / Ledger": line?.ledgerName || line?.description || "—",
+    "Total Cases": line?.totalCases ?? 0,
+    "Qty in Units": line?.qtyUnits ?? 0,
+    "Qty in kg/ltr": line?.qtyKgLtr ?? 0,
+    "Taxable Value": line?.taxableValue ?? r.taxableValue,
+    CGST: line?.cgstAmount ?? r.cgstAmount,
+    SGST: line?.sgstAmount ?? r.sgstAmount,
+    IGST: line?.igstAmount ?? r.igstAmount,
+    "Line Total": line?.lineTotal ?? r.currentCreditAmount,
+    Status: r.status.replaceAll("_", " "),
+  };
+}
+
+type CreditNoteExportMeta = {
+  dateFrom?: string;
+  dateTo?: string;
+};
+
+function expandCreditNoteItemRows(rows: CreditNoteListRow[]): Array<{
+  header: CreditNoteListRow;
+  line?: CreditNoteListLine;
+}> {
+  const out: Array<{ header: CreditNoteListRow; line?: CreditNoteListLine }> = [];
+  for (const row of rows) {
+    if (row.lines.length === 0) {
+      out.push({ header: row });
+      continue;
+    }
+    for (const line of row.lines) {
+      out.push({ header: row, line });
+    }
+  }
+  return out;
+}
+
+function creditNotePeriodLabel(dateFrom?: string, dateTo?: string): string {
+  if (dateFrom && dateTo) {
+    return resolveReportPeriod({ reportTitle: "", dateFrom, dateTo }) || "All dates";
+  }
+  if (dateFrom) return `From ${formatDisplayDate(dateFrom)}`;
+  if (dateTo) return `Up to ${formatDisplayDate(dateTo)}`;
+  return "All dates";
+}
+
+function creditNoteExportHeader(
+  reportTitle: string,
+  meta: CreditNoteExportMeta,
+): ReportHeaderOptions {
+  const dateFrom = meta.dateFrom?.trim() || undefined;
+  const dateTo = meta.dateTo?.trim() || undefined;
+  return {
+    reportTitle,
+    dateFrom,
+    dateTo,
+    reportPeriod: creditNotePeriodLabel(dateFrom, dateTo),
+    filters: [
+      { label: "From Date", value: dateFrom ? formatDisplayDate(dateFrom) : "—" },
+      { label: "To Date", value: dateTo ? formatDisplayDate(dateTo) : "—" },
+    ],
+  };
+}
+
+async function writeCreditNoteExcelWorkbook(options: {
+  sheetName: string;
+  filename: string;
+  title: string;
+  columns: ReadonlyArray<{ label: string }>;
+  dataRows: Array<Record<string, string | number>>;
+  meta: CreditNoteExportMeta;
+}): Promise<void> {
   const XLSX = await import("xlsx");
-  const sheet = XLSX.utils.json_to_sheet(
-    rows.map((r) => ({
-      "Credit Note No.": r.cn_number,
-      Source: sourceLabel(r.source_type),
-      Customer: r.customerName,
-      "PAN No.": r.panNo || "—",
-      Warehouse: r.warehouse,
-      Date: formatDisplayDate(r.creditNoteDate),
-      "Taxable Value": r.taxableValue,
-      CGST: r.cgstAmount,
-      SGST: r.sgstAmount,
-      IGST: r.igstAmount,
-      Total: r.currentCreditAmount,
-      Status: r.status.replaceAll("_", " "),
-    })),
-  );
+  const header = creditNoteExportHeader(options.title, options.meta);
+  const columnLabels = options.columns.map((c) => c.label);
+  const aoa: (string | number)[][] = [
+    ["Report Name", options.title],
+    ["From Date", header.filters?.[0]?.value ?? "—"],
+    ["To Date", header.filters?.[1]?.value ?? "—"],
+    ["Report Period", header.reportPeriod || "All dates"],
+    [],
+    columnLabels,
+    ...options.dataRows.map((row) =>
+      columnLabels.map((label) => {
+        const value = row[label];
+        return value == null || value === "" ? "" : value;
+      }),
+    ),
+  ];
+  const sheet = XLSX.utils.aoa_to_sheet(aoa);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, sheet, "Credit Notes");
-  XLSX.writeFile(wb, `credit-notes-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.utils.book_append_sheet(wb, sheet, options.sheetName);
+  XLSX.writeFile(wb, options.filename);
+}
+
+async function exportCreditNoteListRowsExcel(
+  rows: CreditNoteListRow[],
+  meta: CreditNoteExportMeta,
+): Promise<void> {
+  await writeCreditNoteExcelWorkbook({
+    sheetName: "Credit Notes",
+    filename: `credit-notes-${todayExportDateSuffix()}.xlsx`,
+    title: "Credit Notes",
+    columns: CREDIT_NOTE_EXPORT_COLUMNS,
+    dataRows: rows.map((r) => creditNoteExportCells(r)),
+    meta,
+  });
+}
+
+async function exportCreditNoteItemRowsExcel(
+  rows: CreditNoteListRow[],
+  meta: CreditNoteExportMeta,
+): Promise<void> {
+  const itemRows = expandCreditNoteItemRows(rows).map(({ header, line }) =>
+    creditNoteItemExportCells(header, line),
+  );
+  await writeCreditNoteExcelWorkbook({
+    sheetName: "Credit Notes Itemwise",
+    filename: `credit-notes-itemwise-${todayExportDateSuffix()}.xlsx`,
+    title: "Credit Notes — Item-wise",
+    columns: CREDIT_NOTE_ITEM_EXPORT_COLUMNS,
+    dataRows: itemRows,
+    meta,
+  });
+}
+
+function exportCreditNoteListRowsPdf(
+  rows: CreditNoteListRow[],
+  meta: CreditNoteExportMeta,
+): void {
+  const bodyHtml = rows
+    .map((r) => {
+      const cells = creditNoteExportCells(r);
+      return `<tr>
+        <td>${escapeHtml(String(cells["Credit Note Date"]))}</td>
+        <td class="mono">${escapeHtml(String(cells["Credit Note No."]))}</td>
+        <td>${escapeHtml(String(cells.Source))}</td>
+        <td class="mono">${escapeHtml(String(cells["Against Invoice"]))}</td>
+        <td>${escapeHtml(String(cells.Customer))}</td>
+        <td class="mono">${escapeHtml(String(cells["Customer GSTIN"]))}</td>
+        <td class="mono">${escapeHtml(String(cells["PAN No."]))}</td>
+        <td>${escapeHtml(String(cells["Customer State"]))}</td>
+        <td>${escapeHtml(String(cells["TM Name"]))}</td>
+        <td>${escapeHtml(String(cells.Warehouse))}</td>
+        <td class="num">${escapeHtml(String(cells["Total Cases"]))}</td>
+        <td class="num">${escapeHtml(String(cells["Qty in Units"]))}</td>
+        <td class="num">${escapeHtml(String(cells["Qty in kg/ltr"]))}</td>
+        <td class="num">${formatExportAmount(Number(cells["Taxable Value"]))}</td>
+        <td class="num">${formatExportAmount(Number(cells.CGST))}</td>
+        <td class="num">${formatExportAmount(Number(cells.SGST))}</td>
+        <td class="num">${formatExportAmount(Number(cells.IGST))}</td>
+        <td class="num">${formatExportAmount(Number(cells.Total))}</td>
+        <td>${escapeHtml(String(cells.Status))}</td>
+      </tr>`;
+    })
+    .join("");
+
+  exportTabularReportToPdf({
+    title: "Credit Notes",
+    header: creditNoteExportHeader("Credit Notes", meta),
+    columns: CREDIT_NOTE_EXPORT_COLUMNS.map((c) => ({ label: c.label })),
+    bodyHtml,
+    landscape: true,
+    footerNote: `Exported ${todayExportDateSuffix()} · ${rows.length} record(s)`,
+  });
+}
+
+function exportCreditNoteItemRowsPdf(
+  rows: CreditNoteListRow[],
+  meta: CreditNoteExportMeta,
+): void {
+  const itemRows = expandCreditNoteItemRows(rows);
+  const bodyHtml = itemRows
+    .map(({ header, line }) => {
+      const cells = creditNoteItemExportCells(header, line);
+      return `<tr>
+        <td>${escapeHtml(String(cells["Credit Note Date"]))}</td>
+        <td class="mono">${escapeHtml(String(cells["Credit Note No."]))}</td>
+        <td>${escapeHtml(String(cells.Source))}</td>
+        <td class="mono">${escapeHtml(String(cells["Against Invoice"]))}</td>
+        <td>${escapeHtml(String(cells.Customer))}</td>
+        <td class="mono">${escapeHtml(String(cells["Customer GSTIN"]))}</td>
+        <td class="mono">${escapeHtml(String(cells["PAN No."]))}</td>
+        <td>${escapeHtml(String(cells["Customer State"]))}</td>
+        <td>${escapeHtml(String(cells["TM Name"]))}</td>
+        <td>${escapeHtml(String(cells.Warehouse))}</td>
+        <td class="num">${escapeHtml(String(cells["Line No."]))}</td>
+        <td class="mono">${escapeHtml(String(cells["Product Code"]))}</td>
+        <td>${escapeHtml(String(cells["Product Name"]))}</td>
+        <td class="mono">${escapeHtml(String(cells["HSN / SAC"]))}</td>
+        <td class="mono">${escapeHtml(String(cells["Batch No."]))}</td>
+        <td>${escapeHtml(String(cells["Particulars / Ledger"]))}</td>
+        <td class="num">${escapeHtml(String(cells["Total Cases"]))}</td>
+        <td class="num">${escapeHtml(String(cells["Qty in Units"]))}</td>
+        <td class="num">${escapeHtml(String(cells["Qty in kg/ltr"]))}</td>
+        <td class="num">${formatExportAmount(Number(cells["Taxable Value"]))}</td>
+        <td class="num">${formatExportAmount(Number(cells.CGST))}</td>
+        <td class="num">${formatExportAmount(Number(cells.SGST))}</td>
+        <td class="num">${formatExportAmount(Number(cells.IGST))}</td>
+        <td class="num">${formatExportAmount(Number(cells["Line Total"]))}</td>
+        <td>${escapeHtml(String(cells.Status))}</td>
+      </tr>`;
+    })
+    .join("");
+
+  exportTabularReportToPdf({
+    title: "Credit Notes (Item-wise)",
+    header: creditNoteExportHeader("Credit Notes — Item-wise", meta),
+    columns: CREDIT_NOTE_ITEM_EXPORT_COLUMNS.map((c) => ({ label: c.label })),
+    bodyHtml,
+    landscape: true,
+    footerNote: `Exported ${todayExportDateSuffix()} · ${itemRows.length} line(s)`,
+  });
 }
 
 function NotesSortSync({
@@ -829,10 +1225,45 @@ export default function CreditNotesListClient() {
     setPage(1);
   }, [filters, statusTab, pageSize]);
 
-  const handleExport = async () => {
+  const exportMeta = useMemo<CreditNoteExportMeta>(
+    () => ({
+      dateFrom: filters.dateFrom || undefined,
+      dateTo: filters.dateTo || undefined,
+    }),
+    [filters.dateFrom, filters.dateTo],
+  );
+
+  const handleExportExcel = async () => {
     setExporting(true);
     try {
-      await exportCreditNoteListRows(toolbarFiltered);
+      await exportCreditNoteListRowsExcel(toolbarFiltered, exportMeta);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleExportPdf = () => {
+    setExporting(true);
+    try {
+      exportCreditNoteListRowsPdf(toolbarFiltered, exportMeta);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleExportExcelItemWise = async () => {
+    setExporting(true);
+    try {
+      await exportCreditNoteItemRowsExcel(toolbarFiltered, exportMeta);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleExportPdfItemWise = () => {
+    setExporting(true);
+    try {
+      exportCreditNoteItemRowsPdf(toolbarFiltered, exportMeta);
     } finally {
       setExporting(false);
     }
@@ -874,8 +1305,12 @@ export default function CreditNotesListClient() {
         actions={
           <NotesListHeaderActions
             onRefresh={() => void refresh()}
-            onExportExcel={moduleTab === "records" ? handleExport : undefined}
-            onExportPdf={moduleTab === "records" ? handleExport : undefined}
+            onExportExcel={moduleTab === "records" ? () => void handleExportExcel() : undefined}
+            onExportPdf={moduleTab === "records" ? handleExportPdf : undefined}
+            onExportExcelItemWise={
+              moduleTab === "records" ? () => void handleExportExcelItemWise() : undefined
+            }
+            onExportPdfItemWise={moduleTab === "records" ? handleExportPdfItemWise : undefined}
             exportDisabled={exporting || toolbarFiltered.length === 0}
             createLabel="Create Credit Note"
             onCreate={() =>

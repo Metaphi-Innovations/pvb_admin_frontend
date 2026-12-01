@@ -1835,7 +1835,7 @@ export const SalesInvoiceService = {
     const response = await axiosInstance.post(
       API_ENDPOINTS.ACCOUNTS.SALES_INVOICE.PDF,
       { htmlContent: params.htmlContent, filename: params.filename },
-      { responseType: "blob" },
+      { responseType: "blob", timeout: 120_000 },
     );
     return response.data as Blob;
   },
@@ -1852,7 +1852,7 @@ export const SalesInvoiceService = {
         rows: params.rows,
         filename: params.filename,
       },
-      { responseType: "blob" },
+      { responseType: "blob", timeout: 120_000 },
     );
     return response.data as Blob;
   },

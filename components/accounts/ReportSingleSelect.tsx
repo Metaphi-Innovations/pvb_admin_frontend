@@ -94,7 +94,10 @@ export function ReportSingleSelect({
             className={cn(
               ACCOUNTS_FILTER_CONTROL_CLASS,
               "mt-0 w-full px-2.5 text-left inline-flex items-center justify-between gap-1.5",
-              "border border-border rounded-lg bg-background hover:bg-muted/30 transition-colors",
+              "border rounded-md bg-background transition-colors",
+              !isAllSelected
+                ? "border-brand-300 bg-brand-50/50 hover:bg-brand-50"
+                : "border-border hover:bg-muted/30",
               "disabled:opacity-50 disabled:pointer-events-none",
             )}
           >
@@ -127,7 +130,10 @@ export function ReportSingleSelect({
             </span>
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] min-w-[260px] p-0">
+        <PopoverContent
+          align="start"
+          className="p-0 w-fit min-w-[var(--radix-popover-trigger-width)] max-w-[min(100vw-1.5rem,24rem)]"
+        >
           <div className="p-2 border-b border-border">
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-[7px] text-muted-foreground pointer-events-none" />
@@ -139,19 +145,19 @@ export function ReportSingleSelect({
               />
             </div>
           </div>
-          <div className="max-h-[240px] overflow-y-auto py-1">
+          <div className="max-h-[280px] overflow-y-auto py-1">
             {/* All option */}
             {allLabel && !search && (
               <button
                 type="button"
                 onClick={() => handleSelect("")}
                 className={cn(
-                  "w-full flex items-center justify-between px-3 py-1.5 text-xs text-left rounded-sm transition-colors",
+                  "flex w-full items-start justify-between gap-2 px-3 py-1.5 text-xs text-left rounded-sm transition-colors",
                   isAllSelected ? "bg-brand-50 text-brand-800 font-medium" : "hover:bg-muted/60 text-foreground",
                 )}
               >
-                <span className="truncate flex-1">{allLabel}</span>
-                {isAllSelected && <Check className="w-3.5 h-3.5 text-brand-600 ml-2" />}
+                <span className="whitespace-nowrap leading-snug">{allLabel}</span>
+                {isAllSelected && <Check className="w-3.5 h-3.5 text-brand-600 mt-0.5 flex-shrink-0" />}
               </button>
             )}
 
@@ -169,14 +175,15 @@ export function ReportSingleSelect({
                       <button
                         key={opt.value}
                         type="button"
+                        title={opt.label}
                         onClick={() => handleSelect(opt.value)}
                         className={cn(
-                          "w-full flex items-center justify-between px-3 py-1.5 text-xs text-left rounded-sm transition-colors",
+                          "flex w-full items-start justify-between gap-2 px-3 py-1.5 text-xs text-left rounded-sm transition-colors",
                           isSelected ? "bg-brand-50 text-brand-800 font-medium" : "hover:bg-muted/60 text-foreground",
                         )}
                       >
-                        <span className="truncate flex-1">{opt.label}</span>
-                        {isSelected && <Check className="w-3.5 h-3.5 text-brand-600 ml-2" />}
+                        <span className="whitespace-nowrap leading-snug pr-1">{opt.label}</span>
+                        {isSelected && <Check className="w-3.5 h-3.5 text-brand-600 mt-0.5 flex-shrink-0" />}
                       </button>
                     );
                   })}
@@ -189,14 +196,15 @@ export function ReportSingleSelect({
                   <button
                     key={opt.value}
                     type="button"
+                    title={opt.label}
                     onClick={() => handleSelect(opt.value)}
                     className={cn(
-                      "w-full flex items-center justify-between px-3 py-1.5 text-xs text-left rounded-sm transition-colors",
+                      "flex w-full items-start justify-between gap-2 px-3 py-1.5 text-xs text-left rounded-sm transition-colors",
                       isSelected ? "bg-brand-50 text-brand-800 font-medium" : "hover:bg-muted/60 text-foreground",
                     )}
                   >
-                    <span className="truncate flex-1">{opt.label}</span>
-                    {isSelected && <Check className="w-3.5 h-3.5 text-brand-600 ml-2" />}
+                    <span className="whitespace-nowrap leading-snug pr-1">{opt.label}</span>
+                    {isSelected && <Check className="w-3.5 h-3.5 text-brand-600 mt-0.5 flex-shrink-0" />}
                   </button>
                 );
               })

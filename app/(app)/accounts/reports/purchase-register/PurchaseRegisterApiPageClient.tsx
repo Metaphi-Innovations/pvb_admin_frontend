@@ -839,6 +839,8 @@ export default function PurchaseRegisterApiPageClient() {
     ? rows.find((r) => r.id === selectedRowId) ?? null
     : null;
 
+  const defaultFyId = filtersConfig?.defaults.financial_year_id ?? "";
+  const defaultDateRange = resolveDateRangePreset("this_year");
   const hasActiveFilters =
     branchIds.length > 0 ||
     warehouseIds.length > 0 ||
@@ -850,6 +852,10 @@ export default function PurchaseRegisterApiPageClient() {
     Boolean(productSearch.trim()) ||
     Boolean(hsnSac.trim()) ||
     Boolean(search.trim()) ||
+    (defaultFyId ? financialYearId !== defaultFyId : false) ||
+    preset !== "this_year" ||
+    dateFrom !== defaultDateRange.from ||
+    dateTo !== defaultDateRange.to ||
     Object.values(columnFilters).some(
       (f) => f?.selectedValues && f.selectedValues.length > 0,
     );
@@ -1160,97 +1166,105 @@ export default function PurchaseRegisterApiPageClient() {
           onPdf={() => void handleExport("PDF")}
         />
       }
+      filters={
+        <>
+          <ReportFilterRow>
+            <ReportFinancialYearFilter
+              value={financialYearId || "all"}
+              onChange={handleFinancialYearChange}
+            />
+            <ReportDateRangeFilter
+              preset={preset}
+              dateFrom={dateFrom}
+              dateTo={dateTo}
+              onPresetChange={setPreset}
+              onDateFromChange={setDateFrom}
+              onDateToChange={setDateTo}
+            />
+            <ReportBranchMultiFilter
+              values={branchIds}
+              onChange={setBranchIds}
+              labeledOptions={branchOptions}
+            />
+            <ReportWarehouseMultiFilter
+              values={warehouseIds}
+              onChange={setWarehouseIds}
+              labeledOptions={warehouseOptions}
+            />
+            <ReportVendorMultiFilter
+              values={supplierIds}
+              onChange={setSupplierIds}
+              vendors={suppliers}
+            />
+            <ReportFilterField label="Supplier GSTIN">
+              <Input
+                value={supplierGstin}
+                onChange={(e) => setSupplierGstin(e.target.value)}
+                placeholder="GSTIN…"
+                className={cn(filterControlClass, "min-w-[140px]")}
+              />
+            </ReportFilterField>
+            <ReportStatusMultiFilter
+              label="Invoice Type"
+              values={invoiceTypes}
+              onChange={setInvoiceTypes}
+              options={invoiceTypeOptions.map((o) => ({
+                value: o.value,
+                label: o.label,
+              }))}
+            />
+            <ReportStatusMultiFilter
+              label="Voucher Status"
+              values={statuses}
+              onChange={setStatuses}
+              options={statusOptions.map((o) => ({
+                value: o.value,
+                label: o.label,
+              }))}
+            />
+            <ReportStatusMultiFilter
+              label="GSTR-2B Status"
+              values={gstr2bStatuses}
+              onChange={setGstr2bStatuses}
+              options={gstr2bOptions.map((o) => ({
+                value: o.value,
+                label: o.label,
+              }))}
+            />
+            <ReportFilterField label="Product">
+              <Input
+                value={productSearch}
+                onChange={(e) => setProductSearch(e.target.value)}
+                placeholder="Product name…"
+                className={cn(filterControlClass, "min-w-[140px]")}
+              />
+            </ReportFilterField>
+            <ReportFilterField label="HSN / SAC">
+              <Input
+                value={hsnSac}
+                onChange={(e) => setHsnSac(e.target.value)}
+                placeholder="HSN/SAC…"
+                className={cn(filterControlClass, "min-w-[120px]")}
+              />
+            </ReportFilterField>
+            <ReportSearchFilter
+              value={search}
+              onChange={setSearch}
+              placeholder="Search voucher / invoice…"
+              className="min-w-[160px] w-[200px] max-w-[200px] flex-none basis-auto"
+            />
+            <ReportFilterResetButton
+              onClick={clearFilters}
+              showOnlyWhenActive
+              active={hasActiveFilters}
+            />
+          </ReportFilterRow>
+          {filterSummaryItems.length > 0 ? (
+            <ReportFilterSummary items={filterSummaryItems} />
+          ) : null}
+        </>
+      }
     >
-      <ReportFilterRow>
-        <ReportFinancialYearFilter
-          value={financialYearId || "all"}
-          onChange={handleFinancialYearChange}
-        />
-        <ReportDateRangeFilter
-          preset={preset}
-          dateFrom={dateFrom}
-          dateTo={dateTo}
-          onPresetChange={setPreset}
-          onDateFromChange={setDateFrom}
-          onDateToChange={setDateTo}
-        />
-        <ReportBranchMultiFilter
-          values={branchIds}
-          onChange={setBranchIds}
-          labeledOptions={branchOptions}
-        />
-        <ReportWarehouseMultiFilter
-          values={warehouseIds}
-          onChange={setWarehouseIds}
-          labeledOptions={warehouseOptions}
-        />
-        <ReportVendorMultiFilter
-          values={supplierIds}
-          onChange={setSupplierIds}
-          vendors={suppliers}
-        />
-        <ReportFilterField label="Supplier GSTIN">
-          <Input
-            value={supplierGstin}
-            onChange={(e) => setSupplierGstin(e.target.value)}
-            placeholder="GSTIN…"
-            className={cn(filterControlClass, "min-w-[140px]")}
-          />
-        </ReportFilterField>
-        <ReportStatusMultiFilter
-          label="Invoice Type"
-          values={invoiceTypes}
-          onChange={setInvoiceTypes}
-          options={invoiceTypeOptions.map((o) => ({
-            value: o.value,
-            label: o.label,
-          }))}
-        />
-        <ReportStatusMultiFilter
-          label="Voucher Status"
-          values={statuses}
-          onChange={setStatuses}
-          options={statusOptions.map((o) => ({
-            value: o.value,
-            label: o.label,
-          }))}
-        />
-        <ReportStatusMultiFilter
-          label="GSTR-2B Status"
-          values={gstr2bStatuses}
-          onChange={setGstr2bStatuses}
-          options={gstr2bOptions.map((o) => ({
-            value: o.value,
-            label: o.label,
-          }))}
-        />
-        <ReportFilterField label="Product">
-          <Input
-            value={productSearch}
-            onChange={(e) => setProductSearch(e.target.value)}
-            placeholder="Product name…"
-            className={cn(filterControlClass, "min-w-[140px]")}
-          />
-        </ReportFilterField>
-        <ReportFilterField label="HSN / SAC">
-          <Input
-            value={hsnSac}
-            onChange={(e) => setHsnSac(e.target.value)}
-            placeholder="HSN/SAC…"
-            className={cn(filterControlClass, "min-w-[120px]")}
-          />
-        </ReportFilterField>
-        <ReportSearchFilter
-          value={search}
-          onChange={setSearch}
-          placeholder="Search voucher / invoice…"
-        />
-        <ReportFilterResetButton onClick={clearFilters} />
-      </ReportFilterRow>
-
-      {filterSummaryItems.length > 0 ? (
-        <ReportFilterSummary items={filterSummaryItems} />
-      ) : null}
 
       {filtersError || suppliersError ? (
         <div className="mx-4 mb-2 flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">

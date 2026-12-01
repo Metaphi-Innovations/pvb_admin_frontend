@@ -45,7 +45,7 @@ export function AccountsFilterBar({
         <div className="space-y-0.5 min-w-[160px] flex-1 max-w-sm">
           <span className={ACCOUNTS_FILTER_LABEL_CLASS}>Search</span>
           <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none" />
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
             <Input
               value={searchValue ?? ""}
               onChange={(e) => onSearchChange(e.target.value)}
@@ -56,7 +56,7 @@ export function AccountsFilterBar({
               <button
                 type="button"
                 onClick={() => onSearchChange("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#6B7280] hover:text-[#1F2937]"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 aria-label="Clear search"
               >
                 <X className="w-3.5 h-3.5" />

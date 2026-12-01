@@ -29,7 +29,7 @@ import { FinancialYearApiService } from "@/services/financial-year.service";
 import { DAY_BOOK_VOUCHER_TYPE_OPTIONS } from "@/lib/accounts/day-book-data";
 import { getActiveTDSMasters, getTdsSectionCode } from "@/app/(app)/masters/tds/tds-data";
 import type { CollectionFollowUpStatus } from "@/lib/accounts/receivables-data";
-import { X, Calendar } from "lucide-react";
+import { X, Calendar, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AccountsDateInput } from "@/components/accounts/AccountsDateInput";
 import { AccountsFilterDateRangeSection } from "@/components/accounts/AccountsFilterDateRangeSection";
@@ -65,8 +65,11 @@ export function ReportFilterRow({
   children,
   end,
   className,
-  /** When true, filters wrap to additional rows instead of horizontal scroll. */
-  wrap,
+  /**
+   * When true (default), filters wrap to additional rows.
+   * Set false only for rare single-line toolbars that intentionally scroll.
+   */
+  wrap = true,
 }: {
   children: React.ReactNode;
   /** Right-aligned actions (e.g. Export) — pinned to extreme right of the filter row */
@@ -75,10 +78,10 @@ export function ReportFilterRow({
   wrap?: boolean;
 }) {
   return (
-    <div className={cn("flex items-end gap-2 w-full min-w-0", className)}>
+    <div className={cn("flex items-end gap-3 w-full min-w-0", className)}>
       <div
         className={cn(
-          "flex items-end gap-x-2 gap-y-2 min-w-0 flex-1 pb-0.5",
+          "flex items-end gap-x-2.5 gap-y-2 min-w-0 flex-1",
           wrap
             ? "flex-wrap"
             : "flex-nowrap overflow-x-auto overscroll-x-contain [scrollbar-width:thin]",
@@ -87,7 +90,9 @@ export function ReportFilterRow({
         {children}
       </div>
       {end ? (
-        <div className="ml-auto flex items-end gap-1.5 flex-shrink-0 self-end">{end}</div>
+        <div className="accounts-listing-filter-actions">
+          <div className="flex items-end gap-1.5">{end}</div>
+        </div>
       ) : null}
     </div>
   );
@@ -141,11 +146,12 @@ export function ReportSearchFilter({
     <div className={cn("space-y-0.5 min-w-[200px] flex-1 basis-[200px] max-w-md", className)}>
       <span className={filterLabelClass}>Search</span>
       <div className="relative">
+        <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
         <Input
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className={cn(filterControlClass, "mt-0 pr-8 w-full")}
+          className={cn(filterControlClass, "mt-0 pl-8 pr-8 w-full")}
         />
         {mounted && value ? (
           <button
@@ -242,7 +248,12 @@ export function ReportDateRangeFilter({
       <div className="flex flex-wrap items-center gap-1.5">
         <Select value={preset} onValueChange={(v) => handlePresetChange(v as DateRangePresetId)}>
           <SelectTrigger
-            className={cn(filterSelectClass, ACCOUNTS_PRESET_SELECT_WIDTH_CLASS, "shrink-0")}
+            className={cn(
+              filterSelectClass,
+              ACCOUNTS_PRESET_SELECT_WIDTH_CLASS,
+              "shrink-0",
+              preset === "custom" && "border-brand-300 bg-brand-50/50",
+            )}
           >
             <SelectValue />
           </SelectTrigger>
@@ -1264,7 +1275,7 @@ export function ReportBranchMultiFilter({
       options={selectOptions}
       entityName="Branch"
       allLabel="All Branches"
-      minWidthClass="min-w-[140px]"
+      minWidthClass="min-w-[160px]"
     />
   );
 }
@@ -1297,7 +1308,7 @@ export function ReportWarehouseMultiFilter({
       options={selectOptions}
       entityName="Warehouse/Branch"
       allLabel={allLabel}
-      minWidthClass="min-w-[150px]"
+      minWidthClass="min-w-[160px] max-w-[220px]"
     />
   );
 }
@@ -1532,24 +1543,30 @@ export function ReportStatusMultiFilter<T extends string>({
   onChange,
   options,
   label = "Status",
+  entityName,
+  allLabel,
 }: {
   values: string[];
   onChange: (values: string[]) => void;
   options: { value: T; label: string }[];
   label?: string;
+  /** Defaults to `label` so "Invoice Type" shows "3 Invoice Types Selected", not "Statuss". */
+  entityName?: string;
+  allLabel?: string;
 }) {
   const selectOptions: ReportMultiSelectOption[] = options.map((o) => ({
     value: o.value,
     label: o.label,
   }));
+  const resolvedEntity = entityName ?? label;
   return (
     <ReportMultiSelect
       label={label}
       values={values}
       onChange={onChange}
       options={selectOptions}
-      entityName="Status"
-      allLabel="All Statuses"
+      entityName={resolvedEntity}
+      allLabel={allLabel}
       minWidthClass="min-w-[150px]"
     />
   );
