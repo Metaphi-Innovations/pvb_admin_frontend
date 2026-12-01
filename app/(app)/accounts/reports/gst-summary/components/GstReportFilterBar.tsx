@@ -57,6 +57,9 @@ export function GstReportFilterBar({
     resetFilters,
   } = filterState;
 
+  const dateBounds =
+    "dateBounds" in filterState ? filterState.dateBounds : undefined;
+
   const apiBranchOptions =
     "branchLabeledOptions" in filterState
       ? filterState.branchLabeledOptions
@@ -156,6 +159,7 @@ export function GstReportFilterBar({
           onPresetChange={setPreset}
           onDateFromChange={setDateFrom}
           onDateToChange={setDateTo}
+          dateBounds={dateBounds}
         />
         <ReportBranchMultiFilter
           values={branch}

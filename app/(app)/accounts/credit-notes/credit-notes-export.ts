@@ -26,7 +26,7 @@ export async function exportCreditNotesToExcel(records: CreditNoteRecord[]): Pro
       "Sales Return No.": rec.sourceReturnNo || "",
       "Scheme Name": rec.schemeName || "",
       Customer: rec.customerName,
-      Date: formatDisplayDate(rec.creditNoteDate),
+      "Credit Note Date": formatDisplayDate(rec.creditNoteDate),
       "Taxable Value": rec.taxableValue,
       CGST: rec.cgstAmount,
       SGST: rec.sgstAmount,

@@ -177,12 +177,12 @@ export const GSTR1_TRANSACTIONAL_SECTIONS: Gstr1ReportSectionId[] = [
 
 export const GSTR1_SECTION_LABELS: Record<Gstr1ReportSectionId, string> = {
   b2b: "B2B Invoices",
-  b2c: "B2C Invoices",
-  "b2c-large": "B2C Large Invoices",
+  b2c: "B2C Invoices (all)",
+  "b2c-large": "B2C Large (B2CL)",
   "export-sez": "Export / SEZ Supplies",
   "cn-dn-registered": "Credit Notes – Registered",
   "cn-dn-unregistered": "Credit Notes – Unregistered",
-  "b2c-small": "B2C Invoices",
+  "b2c-small": "B2C Small (B2CS)",
   "nil-exempt-non-gst": "Nil Rated / Exempt / Non-GST Supplies",
   "hsn-summary": "HSN Summary",
   "documents-summary": "Document Summary",
@@ -191,7 +191,6 @@ export const GSTR1_SECTION_LABELS: Record<Gstr1ReportSectionId, string> = {
 
 export const GSTR1_DRILL_ROUTES: Partial<Record<Gstr1ReportSectionId, string>> = {
   b2b: "b2b",
-  /** Hub returns generic `b2c`; drill into the existing B2C section page. */
   b2c: "b2c-small",
   "b2c-large": "b2c-large",
   "export-sez": "export-sez",

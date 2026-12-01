@@ -31,13 +31,16 @@ function fileNameFromDisposition(
   return matched?.[1] || fallback;
 }
 
+/** Official PI / Tax Invoice PDF generation (Puppeteer) often exceeds the 15s axios default. */
+const OFFICIAL_INVOICE_PDF_TIMEOUT_MS = 120_000;
+
 async function fetchPreview(
   url: string,
   params?: Record<string, string>,
 ): Promise<{ html: string; fileName: string }> {
   const response = await axiosInstance.get(url, {
     params,
-    timeout: 120000,
+    timeout: OFFICIAL_INVOICE_PDF_TIMEOUT_MS,
   });
   const data = response.data?.data || {};
   return {
@@ -54,8 +57,23 @@ async function downloadPdfBlob(
   const response = await axiosInstance.get(url, {
     params,
     responseType: "blob",
+    timeout: OFFICIAL_INVOICE_PDF_TIMEOUT_MS,
   });
   const blob = response.data as Blob;
+
+  // Guard against JSON error payloads returned as blob.
+  if (blob.type && blob.type.includes("application/json")) {
+    const text = await blob.text();
+    let message = "Failed to download invoice PDF.";
+    try {
+      const parsed = JSON.parse(text) as { message?: string; error?: string };
+      message = parsed.message || parsed.error || message;
+    } catch {
+      if (text.trim()) message = text.trim();
+    }
+    throw new Error(message);
+  }
+
   const fileName = fileNameFromDisposition(
     response.headers?.["content-disposition"] as string | undefined,
     fallbackName,

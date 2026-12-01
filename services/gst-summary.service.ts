@@ -69,13 +69,51 @@ export type Gstr2aAuditListResult = {
   rows: Gstr2aAuditRowDto[];
 };
 
+export type Gstr1JsonValidationIssue = {
+  code: string;
+  severity: "error" | "warning" | "info";
+  section: string;
+  message: string;
+  document_number?: string | null;
+  source_id?: string | null;
+  count?: number;
+};
+
+export type Gstr1JsonValidationReport = {
+  schema_version: string;
+  schema_source?: string;
+  official_schema_file_available?: boolean;
+  can_export: boolean;
+  gstin: string | null;
+  return_period: string | null;
+  filing_period_fp: string | null;
+  issues: Gstr1JsonValidationIssue[];
+  sections_included: string[];
+  sections_omitted: Array<{ section: string; reason: string }>;
+  reconciliation?: {
+    report_b2b: number;
+    report_b2c: number;
+    report_cn_registered: number;
+    report_cn_unregistered: number;
+    json_b2b: number;
+    json_b2cl: number;
+    json_b2cs_source_invoices: number;
+    json_cdnr: number;
+    json_cdnur: number;
+    matched: boolean;
+  } | null;
+  schema_errors?: string[];
+};
+
 export class GstSummaryApiError extends Error {
   status?: number;
+  details?: unknown;
 
-  constructor(message: string, status?: number) {
+  constructor(message: string, status?: number, details?: unknown) {
     super(message);
     this.name = "GstSummaryApiError";
     this.status = status;
+    this.details = details;
   }
 }
 
@@ -90,22 +128,60 @@ async function toApiError(
     error?: string;
     response?: {
       status?: number;
-      data?: { message?: string; error?: string } | string;
+      data?:
+        | {
+            message?: string;
+            error?: string;
+            data?: { validation?: Gstr1JsonValidationReport };
+          }
+        | string
+        | Blob;
     };
   };
   const status = err.status ?? err.response?.status;
-  const data = err.response?.data;
+  let parsedBody:
+    | {
+        message?: string;
+        error?: string;
+        data?: { validation?: Gstr1JsonValidationReport };
+      }
+    | string
+    | undefined = undefined;
+  const raw = err.response?.data;
+  if (typeof Blob !== "undefined" && raw instanceof Blob) {
+    try {
+      parsedBody = JSON.parse(await raw.text()) as {
+        message?: string;
+        error?: string;
+        data?: { validation?: Gstr1JsonValidationReport };
+      };
+    } catch {
+      parsedBody = undefined;
+    }
+  } else if (typeof raw === "string") {
+    parsedBody = raw;
+  } else if (raw && typeof raw === "object") {
+    parsedBody = raw as {
+      message?: string;
+      error?: string;
+      data?: { validation?: Gstr1JsonValidationReport };
+    };
+  }
   const message =
     err.message ||
-    (data && typeof data === "object"
-      ? data.message || data.error
+    (parsedBody && typeof parsedBody === "object"
+      ? parsedBody.message || parsedBody.error
       : undefined) ||
-    (typeof data === "string" ? data : undefined) ||
+    (typeof parsedBody === "string" ? parsedBody : undefined) ||
     err.error ||
     (status === 401 || status === 403
       ? "Session expired or unauthorized. Please sign in again."
       : fallback);
-  return new GstSummaryApiError(message, status);
+  const details =
+    parsedBody && typeof parsedBody === "object"
+      ? parsedBody.data
+      : undefined;
+  return new GstSummaryApiError(message, status, details);
 }
 
 function unwrapData<T>(response: { data?: { data?: T } | T }): T {
@@ -1096,6 +1172,41 @@ export const GstSummaryApiService = {
       params.financial_year_id,
       "Failed to export GSTR-1.",
     );
+  },
+
+  async exportGstr1Json(params: GstSummaryQueryParams): Promise<void> {
+    try {
+      const response = await axiosInstance.post(
+        API_ENDPOINTS.ACCOUNTS.REPORTS.GST_SUMMARY.GSTR1_EXPORT_JSON,
+        buildGstSummaryQueryParams(params),
+        {
+          headers: authHeaders(params.financial_year_id),
+          responseType: "blob",
+          validateStatus: (status) => status >= 200 && status < 300,
+        },
+      );
+      const contentType = String(response.headers?.["content-type"] ?? "");
+      const blob = response.data as Blob;
+      if (
+        contentType.includes("application/json") &&
+        !String(response.headers?.["content-disposition"] ?? "").includes(
+          "attachment",
+        )
+      ) {
+        const message = (await messageFromBlob(blob)) || "Failed to export GSTR-1 JSON.";
+        throw new GstSummaryApiError(message, response.status);
+      }
+      if (!blob || blob.size === 0) {
+        throw new GstSummaryApiError("GSTR-1 JSON export returned an empty file.");
+      }
+      const filename = filenameFromDisposition(
+        response.headers?.["content-disposition"] as string | undefined,
+        "GSTR1.json",
+      );
+      downloadBlob(blob, filename);
+    } catch (error) {
+      throw await toApiError(error, "Failed to export GSTR-1 JSON.");
+    }
   },
 
   async exportGstr2a(

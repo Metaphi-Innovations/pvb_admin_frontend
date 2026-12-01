@@ -1,12 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { FileJson } from "lucide-react";
 import { AccountsPageShell } from "@/components/accounts/AccountsPageShell";
 import { AccountsReportBody } from "@/components/accounts/AccountsReportLayout";
+import { Button } from "@/components/ui/button";
 import { accountsBreadcrumb } from "@/lib/accounts/accounts-nav";
+import { ACCOUNTS_ACTION_BUTTON_CLASS } from "@/lib/accounts/accounts-typography";
+import { cn } from "@/lib/utils";
+import { showToast } from "@/lib/toast";
 import {
   GstSummaryApiError,
   GstSummaryApiService,
+  type Gstr1JsonValidationReport,
 } from "@/services/gst-summary.service";
 import type { Gstr1HubResult } from "@/types/gst-summary.types";
 import { useGstSummaryApiFilters } from "../useGstSummaryApiFilters";
@@ -53,9 +59,7 @@ function mapHubToUi(report: Gstr1HubResult): {
       particulars:
         s.supported === false
           ? `${s.particulars} (Not available yet)`
-          : s.section_id === "b2c" || s.section_id === "b2c-small"
-            ? `${s.particulars} (generic B2C)`
-            : s.particulars,
+          : s.particulars,
       voucherCount: s.document_count,
       taxableAmount: Number(s.taxable_amount) || 0,
       igst: Number(s.igst_amount) || 0,
@@ -86,12 +90,16 @@ export default function Gstr1PageClient() {
   const [hub, setHub] = useState<Gstr1HubResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [jsonExporting, setJsonExporting] = useState(false);
+  const [jsonValidation, setJsonValidation] =
+    useState<Gstr1JsonValidationReport | null>(null);
 
   useEffect(() => {
     if (!queryParams) return;
     const controller = new AbortController();
     setLoading(true);
     setError(null);
+    setJsonValidation(null);
     void GstSummaryApiService.getGstr1Hub(queryParams, controller.signal)
       .then((result) => {
         setHub(result);
@@ -122,6 +130,45 @@ export default function Gstr1PageClient() {
     [queryParams],
   );
 
+  const jsonExportBlockedReason = useMemo(() => {
+    if (!queryParams) return "Select filters first.";
+    if (!queryParams.gstin?.trim()) {
+      return "Select a GST registration before exporting JSON.";
+    }
+    if (!queryParams.gst_period || queryParams.gst_period === "all") {
+      return "Select a specific GST period (month) before exporting JSON.";
+    }
+    return null;
+  }, [queryParams]);
+
+  const handleExportJson = useCallback(async () => {
+    if (!queryParams || jsonExportBlockedReason || jsonExporting) return;
+    setJsonExporting(true);
+    setJsonValidation(null);
+    try {
+      await GstSummaryApiService.exportGstr1Json(queryParams);
+      showToast("GSTR-1 JSON downloaded.", "success");
+    } catch (err) {
+      const apiErr = err instanceof GstSummaryApiError ? err : null;
+      const validation =
+        apiErr?.details &&
+        typeof apiErr.details === "object" &&
+        apiErr.details !== null &&
+        "validation" in apiErr.details
+          ? (apiErr.details as { validation: Gstr1JsonValidationReport })
+              .validation
+          : null;
+      if (validation) setJsonValidation(validation);
+      showToast(
+        apiErr?.message ??
+          (err instanceof Error ? err.message : "GSTR-1 JSON export failed."),
+        "error",
+      );
+    } finally {
+      setJsonExporting(false);
+    }
+  }, [jsonExportBlockedReason, jsonExporting, queryParams]);
+
   return (
     <AccountsPageShell
       breadcrumbs={accountsBreadcrumb("Reports", "GST Summary", "GSTR-1")}
@@ -135,10 +182,32 @@ export default function Gstr1PageClient() {
           filterState={filterState}
           mounted={mounted}
           end={
-            <GstSummaryExportMenu
-              disabled={!queryParams || loading || !hub}
-              onExport={handleExport}
-            />
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={cn(ACCOUNTS_ACTION_BUTTON_CLASS, "text-xs px-2.5")}
+                disabled={
+                  !!jsonExportBlockedReason ||
+                  jsonExporting ||
+                  loading ||
+                  !hub
+                }
+                title={
+                  jsonExportBlockedReason ??
+                  (jsonExporting ? "Generating JSON…" : "Export GST Portal JSON")
+                }
+                onClick={() => void handleExportJson()}
+              >
+                <FileJson className="w-4 h-4" />
+                {jsonExporting ? "Exporting…" : "Export JSON"}
+              </Button>
+              <GstSummaryExportMenu
+                disabled={!queryParams || loading || !hub}
+                onExport={handleExport}
+              />
+            </div>
           }
         />
       }
@@ -156,19 +225,54 @@ export default function Gstr1PageClient() {
             </div>
           ) : mapped && hub ? (
             <>
-              {(hub.health.warnings.length > 0 || hub.notes.b2c_threshold) && (
+              {hub.health.warnings.length > 0 && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 space-y-1">
                   {hub.health.warnings.map((w) => (
                     <p key={w} className="text-[11px] text-amber-800">
                       {w}
                     </p>
                   ))}
-                  <p className="text-[11px] text-amber-800">
-                    {hub.notes.b2c_threshold}
+                </div>
+              )}
+              {jsonValidation && !jsonValidation.can_export && (
+                <div className="rounded-lg border border-red-200 bg-red-50/70 px-3 py-2 space-y-1">
+                  <p className="text-[11px] font-medium text-red-800">
+                    GSTR-1 JSON export blocked — resolve the issues below, then retry.
                   </p>
-                  <p className="text-[11px] text-amber-800">
-                    {hub.notes.unsupported}
-                  </p>
+                  {jsonValidation.reconciliation &&
+                    !jsonValidation.reconciliation.matched && (
+                      <p className="text-[11px] text-red-700">
+                        Reconciliation: report B2B{" "}
+                        {jsonValidation.reconciliation.report_b2b} / JSON{" "}
+                        {jsonValidation.reconciliation.json_b2b}; B2C{" "}
+                        {jsonValidation.reconciliation.report_b2c} / JSON{" "}
+                        {jsonValidation.reconciliation.json_b2cl +
+                          jsonValidation.reconciliation
+                            .json_b2cs_source_invoices}
+                        ; CDNUR{" "}
+                        {jsonValidation.reconciliation.report_cn_unregistered} /{" "}
+                        {jsonValidation.reconciliation.json_cdnur}.
+                      </p>
+                    )}
+                  {jsonValidation.issues
+                    .filter((i) => i.severity === "error")
+                    .slice(0, 20)
+                    .map((i) => (
+                      <p
+                        key={`${i.code}-${i.document_number ?? ""}-${i.message}`}
+                        className="text-[11px] text-red-700"
+                      >
+                        [{i.section}] {i.message}
+                      </p>
+                    ))}
+                  {jsonValidation.sections_omitted.length > 0 && (
+                    <p className="text-[11px] text-red-700/80 pt-1">
+                      Unsupported / omitted:{" "}
+                      {jsonValidation.sections_omitted
+                        .map((s) => s.section)
+                        .join(", ")}
+                    </p>
+                  )}
                 </div>
               )}
               <Gstr1ReportHeaderBlock header={mapped.header} />

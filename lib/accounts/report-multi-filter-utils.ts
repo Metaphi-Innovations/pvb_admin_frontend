@@ -60,23 +60,38 @@ export interface ReportMultiSelectOption {
   searchText?: string;
 }
 
+/** Pluralize filter entity names (Status → Statuses, Type → Types, Category → Categories). */
+export function pluralizeEntityName(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return "Items";
+  if (/status$/i.test(trimmed)) {
+    return trimmed.replace(/status$/i, (match) =>
+      match[0] === "S" ? "Statuses" : "statuses",
+    );
+  }
+  if (/[^aeiou]y$/i.test(trimmed)) {
+    return `${trimmed.slice(0, -1)}ies`;
+  }
+  if (/(?:s|x|z|ch|sh)$/i.test(trimmed)) {
+    return `${trimmed}es`;
+  }
+  return `${trimmed}s`;
+}
+
 export function formatMultiSelectLabel(
   values: string[],
   options: ReportMultiSelectOption[],
   entityName: string,
   allLabel?: string,
 ): string {
-  if (values.length === 0) return allLabel ?? `All ${entityName}s`;
-  const labelByValue = new Map(options.map((o) => [o.value, o.label]));
+  const plural = pluralizeEntityName(entityName);
+  if (values.length === 0) return allLabel ?? `All ${plural}`;
+  // Keep toolbar triggers compact: only a single selection shows the option name.
   if (values.length === 1) {
+    const labelByValue = new Map(options.map((o) => [o.value, o.label]));
     return labelByValue.get(values[0]) ?? values[0];
   }
-  if (values.length === 2) {
-    const a = labelByValue.get(values[0]) ?? values[0];
-    const b = labelByValue.get(values[1]) ?? values[1];
-    return `${a}, ${b}`;
-  }
-  return `${values.length} ${entityName}${values.length === 1 ? "" : "s"} Selected`;
+  return `${values.length} ${plural} Selected`;
 }
 
 export function formatMultiSelectShortLabel(
@@ -86,14 +101,11 @@ export function formatMultiSelectShortLabel(
   entityName: string,
 ): string {
   if (values.length === 0) return firstLabel;
-  const labelByValue = new Map(options.map((o) => [o.value, o.label]));
-  if (values.length === 1) return labelByValue.get(values[0]) ?? values[0];
-  const first = labelByValue.get(values[0]) ?? values[0];
-  if (values.length === 2) {
-    const second = labelByValue.get(values[1]) ?? values[1];
-    return `${first}, ${second}`;
+  if (values.length === 1) {
+    const labelByValue = new Map(options.map((o) => [o.value, o.label]));
+    return labelByValue.get(values[0]) ?? values[0];
   }
-  return `${first} +${values.length - 1}`;
+  return `${values.length} ${pluralizeEntityName(entityName)} Selected`;
 }
 
 export interface ReportFilterSummaryItem {
@@ -127,7 +139,7 @@ export function buildEntityFilterSummary(
   return {
     id,
     label,
-    value: formatMultiSelectLabel(values, options, label.replace(/s$/, "")),
+    value: formatMultiSelectLabel(values, options, label),
     onRemove,
   };
 }

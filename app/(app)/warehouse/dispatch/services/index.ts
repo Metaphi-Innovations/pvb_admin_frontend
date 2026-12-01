@@ -481,6 +481,9 @@ export async function downloadDeliveryChallan(
   window.URL.revokeObjectURL(url);
 }
 
+/** Delivery Challan HTML/PDF generation can exceed the default 15s axios timeout. */
+const DELIVERY_CHALLAN_PDF_TIMEOUT_MS = 120_000;
+
 export async function fetchDeliveryChallanPreview(
   id: string,
   options: { withGoodsValue?: boolean } = {},
@@ -488,7 +491,7 @@ export async function fetchDeliveryChallanPreview(
   const withGoodsValue = options.withGoodsValue !== false;
   const response = await api.get(
     API_ENDPOINTS.WAREHOUSE.DISPATCH.CHALLAN_PREVIEW(id),
-    { params: { withGoodsValue } },
+    { params: { withGoodsValue }, timeout: DELIVERY_CHALLAN_PDF_TIMEOUT_MS },
   );
   const data = response.data?.data || {};
   return {
@@ -508,6 +511,7 @@ export async function fetchDeliveryChallanPdf(
     {
       responseType: "blob",
       params: { withGoodsValue },
+      timeout: DELIVERY_CHALLAN_PDF_TIMEOUT_MS,
     },
   );
   const blob = response.data as Blob;
