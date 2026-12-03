@@ -674,6 +674,7 @@ export default function InvoiceFormPageClient({ invoiceId }: { invoiceId?: numbe
       transportMode: prefill.transportMode || "",
       transporterName: prefill.transporterName || "",
       transporterId: prefill.transporterId || "",
+      secondaryTransporterName: prefill.secondaryTransporterName || "",
       vehicleNo: prefill.vehicleNo || "",
       lrNo: prefill.lrNo || "",
       lrDate: prefill.lrDate || "",
@@ -1482,6 +1483,7 @@ export default function InvoiceFormPageClient({ invoiceId }: { invoiceId?: numbe
       transportMode: rec.transportMode ?? "",
       transporterName: rec.transporterName ?? "",
       transporterId: rec.transporterId ?? "",
+      secondaryTransporterName: rec.secondaryTransporterName ?? "",
       vehicleNo: rec.vehicleNo ?? "",
       lrNo: rec.lrNo ?? "",
       lrDate: rec.lrDate ?? "",
@@ -2420,6 +2422,8 @@ export default function InvoiceFormPageClient({ invoiceId }: { invoiceId?: numbe
           approx_distance: transport.distanceKm.trim()
             ? Number(transport.distanceKm)
             : undefined,
+          secondary_transporter_name:
+            transport.secondaryTransporterName.trim() || undefined,
           // IRN / EWB are generated from invoice view after posting (real PeriOne flow).
           additional_charges: charges.length > 0 ? charges : undefined,
           round_off_amount: roundOff,

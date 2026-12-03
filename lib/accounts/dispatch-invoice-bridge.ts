@@ -858,6 +858,7 @@ export interface DispatchSalesInvoicePrefill {
   transportMode: string;
   transporterName: string;
   transporterId: string;
+  secondaryTransporterName?: string;
   vehicleNo: string;
   lrNo: string;
   lrDate: string;

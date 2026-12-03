@@ -55,7 +55,7 @@ export function AccountsDateInput({
       </span>
       <span
         className={cn(
-          "accounts-date-display block min-w-0 pl-7 pr-1.5 w-full truncate tabular-nums z-[1] pointer-events-none",
+          "accounts-date-display block min-w-0 pl-7 pr-1.5 w-full truncate text-left z-[1] pointer-events-none",
           display ? "text-[#1F2937]" : "text-[#6B7280]",
         )}
       >
@@ -78,7 +78,7 @@ export function AccountsDateInput({
         }}
         disabled={disabled}
         aria-label={ariaLabel}
-        className="absolute inset-0 opacity-0 w-full h-full cursor-pointer z-[2]"
+        className="absolute inset-0 opacity-0 w-full h-full cursor-pointer z-[2] text-transparent"
       />
     </div>
   );

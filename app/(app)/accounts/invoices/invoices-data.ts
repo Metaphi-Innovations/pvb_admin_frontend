@@ -303,6 +303,8 @@ export interface InvoiceRecord {
 	transportMode?: string;
 	transporterName?: string;
 	transporterId?: string;
+	/** Operational / reporting only — not used for E-Way Bill. */
+	secondaryTransporterName?: string;
 	vehicleNo?: string;
 	lrNo?: string;
 	lrDate?: string;
@@ -1098,6 +1100,7 @@ export type InvoiceFormInput = {
 	transportMode?: string;
 	transporterName?: string;
 	transporterId?: string;
+	secondaryTransporterName?: string;
 	vehicleNo?: string;
 	lrNo?: string;
 	lrDate?: string;

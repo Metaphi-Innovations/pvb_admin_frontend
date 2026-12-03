@@ -30,6 +30,8 @@ export interface GoodsTransportStatutoryState {
   transportMode: string;
   transporterName: string;
   transporterId: string;
+  /** Operational only — not sent to E-Way Bill. */
+  secondaryTransporterName: string;
   vehicleNo: string;
   lrNo: string;
   lrDate: string;
@@ -51,6 +53,7 @@ export const EMPTY_TRANSPORT_STATUTORY: GoodsTransportStatutoryState = {
   transportMode: "",
   transporterName: "",
   transporterId: "",
+  secondaryTransporterName: "",
   vehicleNo: "",
   lrNo: "",
   lrDate: "",
@@ -114,6 +117,14 @@ function CtrlInput({
   );
 }
 
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground pt-1">
+      {children}
+    </p>
+  );
+}
+
 export function GoodsTransportStatutorySection({
   value,
   onChange,
@@ -131,104 +142,123 @@ export function GoodsTransportStatutorySection({
   void requireTransportDocs;
 
   return (
-    <div className="so-transport-layout space-y-1.5">
-      <div
-        className={cn(
-          "so-transport-grid",
-          hideDistance ? "so-transport-grid--docs" : "so-transport-grid--5",
-        )}
-      >
-        <Field label="Transport Mode">
-          <Select
-            value={value.transportMode || undefined}
-            onValueChange={(v) => set({ transportMode: v })}
-          >
-            <SelectTrigger className="h-8 text-xs w-full">
-              <SelectValue placeholder="Select mode…" />
-            </SelectTrigger>
-            <SelectContent className="text-xs">
-              {TRANSPORT_MODES.map((m) => (
-                <SelectItem key={m} value={m} className="text-xs font-normal">
-                  {m}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field label="Transporter Name">
-          <CtrlInput
-            value={value.transporterName}
-            onChange={(v) => set({ transporterName: v })}
-            placeholder="Transporter name"
-          />
-        </Field>
-        <Field label="Transporter ID">
-          <CtrlInput
-            value={value.transporterId}
-            onChange={(v) => set({ transporterId: v })}
-            placeholder="GSTIN / ID"
-          />
-        </Field>
-        <Field label="Vehicle No.">
-          <CtrlInput
-            value={value.vehicleNo}
-            onChange={(v) => set({ vehicleNo: v })}
-            placeholder="MH-12-AB-1234"
-            className="font-mono uppercase"
-          />
-        </Field>
-        {!hideDistance ? (
-          <Field label="Distance (KM)">
+    <div className="so-transport-layout space-y-3">
+      <div className="space-y-1.5">
+        <SectionLabel>Primary transporter</SectionLabel>
+        <div
+          className={cn(
+            "so-transport-grid",
+            hideDistance ? "so-transport-grid--docs" : "so-transport-grid--5",
+          )}
+        >
+          <Field label="Transport Mode">
+            <Select
+              value={value.transportMode || undefined}
+              onValueChange={(v) => set({ transportMode: v })}
+            >
+              <SelectTrigger className="h-8 text-xs w-full">
+                <SelectValue placeholder="Select mode…" />
+              </SelectTrigger>
+              <SelectContent className="text-xs">
+                {TRANSPORT_MODES.map((m) => (
+                  <SelectItem key={m} value={m} className="text-xs font-normal">
+                    {m}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Transporter Name">
             <CtrlInput
-              type="number"
-              value={value.distanceKm}
-              onChange={(v) => set({ distanceKm: v })}
-              placeholder="0"
-              className="tabular-nums text-right"
+              value={value.transporterName}
+              onChange={(v) => set({ transporterName: v })}
+              placeholder="Transporter name"
             />
           </Field>
-        ) : null}
+          <Field label="Transporter ID">
+            <CtrlInput
+              value={value.transporterId}
+              onChange={(v) => set({ transporterId: v })}
+              placeholder="GSTIN / ID"
+            />
+          </Field>
+          <Field label="Vehicle No.">
+            <CtrlInput
+              value={value.vehicleNo}
+              onChange={(v) => set({ vehicleNo: v })}
+              placeholder="MH-12-AB-1234"
+              className="font-mono uppercase"
+            />
+          </Field>
+          {!hideDistance ? (
+            <Field label="Distance (KM)">
+              <CtrlInput
+                type="number"
+                value={value.distanceKm}
+                onChange={(v) => set({ distanceKm: v })}
+                placeholder="0"
+                className="tabular-nums text-right"
+              />
+            </Field>
+          ) : null}
+        </div>
       </div>
 
-      <div className="so-transport-grid so-transport-grid--docs">
-        <Field label="LR / Lorry Receipt No." className="so-span-1">
-          <CtrlInput value={value.lrNo} onChange={(v) => set({ lrNo: v })} placeholder="LR number" />
-        </Field>
-        <Field label="LR Date" className="so-span-1">
-          <AccountsDateInput
-            className="h-8 text-xs w-full"
-            value={value.lrDate}
-            onChange={(v) => {
-              const patch: Partial<GoodsTransportStatutoryState> = { lrDate: v };
-              // Transport Doc Date cannot be earlier than LR Date.
-              if (
-                v &&
-                value.transportDocDate &&
-                value.transportDocDate < v
-              ) {
-                patch.transportDocDate = v;
-              }
-              set(patch);
-            }}
-            aria-label="LR Date"
-          />
-        </Field>
-        <Field label="Transport Doc No." className="so-span-1">
-          <CtrlInput
-            value={value.transportDocNo}
-            onChange={(v) => set({ transportDocNo: v })}
-            placeholder="Transport document no."
-          />
-        </Field>
-        <Field label="Transport Doc Date" className="so-span-1">
-          <AccountsDateInput
-            className="h-8 text-xs w-full"
-            value={value.transportDocDate}
-            min={value.lrDate || undefined}
-            onChange={(v) => set({ transportDocDate: v })}
-            aria-label="Transport Doc Date"
-          />
-        </Field>
+      <div className="space-y-1.5 border-t border-border/70 pt-3">
+        <SectionLabel>Additional details</SectionLabel>
+        <div className="so-transport-grid so-transport-grid--additional">
+          <Field label="Secondary Transporter Name">
+            <CtrlInput
+              value={value.secondaryTransporterName}
+              onChange={(v) => set({ secondaryTransporterName: v })}
+              placeholder="Secondary transporter (optional)"
+            />
+          </Field>
+          <Field label="LR / Lorry Receipt No.">
+            <CtrlInput
+              value={value.lrNo}
+              onChange={(v) => set({ lrNo: v })}
+              placeholder="LR number"
+            />
+          </Field>
+          <Field label="LR Date" className="so-transport-date">
+            <AccountsDateInput
+              className="h-8 text-xs w-full"
+              value={value.lrDate}
+              onChange={(v) => {
+                const patch: Partial<GoodsTransportStatutoryState> = {
+                  lrDate: v,
+                };
+                // Transport Doc Date cannot be earlier than LR Date.
+                if (
+                  v &&
+                  value.transportDocDate &&
+                  value.transportDocDate < v
+                ) {
+                  patch.transportDocDate = v;
+                }
+                set(patch);
+              }}
+              aria-label="LR Date"
+            />
+          </Field>
+          <Field label="Transport Doc No.">
+            <CtrlInput
+              value={value.transportDocNo}
+              onChange={(v) => set({ transportDocNo: v })}
+              placeholder="Transport document no."
+            />
+          </Field>
+          <Field label="Transport Doc Date" className="so-transport-date">
+            <AccountsDateInput
+              className="h-8 text-xs w-full"
+              value={value.transportDocDate}
+              min={value.lrDate || undefined}
+              onChange={(v) => set({ transportDocDate: v })}
+              aria-label="Transport Doc Date"
+            />
+          </Field>
+        </div>
       </div>
     </div>
   );

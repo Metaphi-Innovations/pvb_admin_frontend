@@ -619,6 +619,114 @@ export async function getFilterDropdown(fieldName: string, sourceType?: string) 
   return response.data?.data || [];
 }
 
+export type DispatchAttachmentUploadResult = {
+  id: string;
+  dispatch_number: string;
+  status: string;
+  secondary_transporter_name?: string | null;
+  pod_date?: string | null;
+  pod_attachment_url?: string | null;
+  lr_receipt_attachment_url?: string | null;
+};
+
+async function uploadDispatchAttachment(
+  url: string,
+  file: File,
+  fieldName: string,
+  extraFields?: Record<string, string>,
+): Promise<DispatchAttachmentUploadResult> {
+  const formData = new FormData();
+  formData.append(fieldName, file);
+  if (extraFields) {
+    for (const [key, value] of Object.entries(extraFields)) {
+      formData.append(key, value);
+    }
+  }
+  const response = await api.post(url, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return (response.data?.data || {}) as DispatchAttachmentUploadResult;
+}
+
+/**
+ * Persist POD file + date together (Save). Requires invoice generated.
+ * Status becomes Delivered when both are saved.
+ */
+export async function uploadDispatchPod(
+  id: string,
+  file: File,
+  podDate: string,
+): Promise<DispatchAttachmentUploadResult> {
+  return uploadDispatchAttachment(
+    API_ENDPOINTS.WAREHOUSE.DISPATCH.UPLOAD_POD(id),
+    file,
+    "podFile",
+    { pod_date: podDate },
+  );
+}
+
+/** Persist LR receipt file on Save. Requires invoice generated. */
+export async function uploadDispatchLrReceipt(
+  id: string,
+  file: File,
+): Promise<DispatchAttachmentUploadResult> {
+  return uploadDispatchAttachment(
+    API_ENDPOINTS.WAREHOUSE.DISPATCH.UPLOAD_LR_RECEIPT(id),
+    file,
+    "lrReceiptFile",
+  );
+}
+
+export type DispatchAttachmentKind = "pod" | "lr_receipt";
+
+/** Fetch attachment bytes for in-app preview (authenticated, inline). */
+export async function fetchDispatchAttachmentPreview(
+  id: string,
+  kind: DispatchAttachmentKind,
+): Promise<{ blob: Blob; fileName: string; contentType: string }> {
+  const response = await api.get(
+    API_ENDPOINTS.WAREHOUSE.DISPATCH.ATTACHMENT_PREVIEW(id, kind),
+    { responseType: "blob" },
+  );
+  const contentType =
+    String(response.headers?.["content-type"] || "").split(";")[0].trim() ||
+    "application/octet-stream";
+  const disposition = String(response.headers?.["content-disposition"] || "");
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  const fileName = match?.[1] || `${kind}-attachment`;
+  return {
+    blob: response.data as Blob,
+    fileName,
+    contentType,
+  };
+}
+
+/** Download attachment via API (Content-Disposition: attachment). */
+export async function downloadDispatchAttachmentFile(
+  id: string,
+  kind: DispatchAttachmentKind,
+): Promise<void> {
+  const response = await api.get(
+    API_ENDPOINTS.WAREHOUSE.DISPATCH.ATTACHMENT_DOWNLOAD(id, kind),
+    { responseType: "blob" },
+  );
+  const disposition = String(response.headers?.["content-disposition"] || "");
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  const fileName = match?.[1] || `${kind}-attachment`;
+  const contentType =
+    String(response.headers?.["content-type"] || "").split(";")[0].trim() ||
+    "application/octet-stream";
+  const blob = new Blob([response.data], { type: contentType });
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(objectUrl);
+}
+
 export async function getPackingDoneList(payload: any = {}) {
   const response = await api.post(API_ENDPOINTS.WAREHOUSE.PACKING_DONE.LIST, payload);
   return response.data;

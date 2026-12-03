@@ -2,13 +2,23 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { RecordDetailPage } from "@/components/record-detail";
-import { Truck, Package, Building, User, Calendar, FileText } from "lucide-react";
-import { useParams } from "next/navigation";
+import {
+  Truck,
+  Package,
+  Building,
+  User,
+  Calendar,
+  FileText,
+  Download,
+} from "lucide-react";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   cancelDispatchEwayBill,
+  downloadDispatchAttachmentFile,
   generateDispatchEwayBill,
   getDispatchById,
   previewDispatchEwayBill,
+  type DispatchAttachmentKind,
   type DispatchPreviewEwayBillResult,
 } from "../../services";
 import {
@@ -17,6 +27,13 @@ import {
 } from "../../dispatch-display-utils";
 import { showToast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { EwayBillPreviewDialog } from "@/app/(app)/accounts/invoices/components/EwayBillPreviewDialog";
 import { EwayBillCancelDialog } from "@/app/(app)/accounts/invoices/components/EwayBillCancelDialog";
 import { downloadDispatchEwayBillPdf } from "@/app/(app)/accounts/invoices/eway-bill-official-pdf";
@@ -24,6 +41,7 @@ import type {
   CancelEwayBillInput,
   PreviewEwayBillResult,
 } from "@/services/sales-invoice.service";
+import { AttachmentPreviewBody } from "../../attachment-preview";
 
 function normalizeGstin(value: unknown): string {
   return String(value ?? "")
@@ -48,7 +66,11 @@ function qrImageSrc(raw?: string | null): string | null {
 
 export default function ViewDispatchPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const id = params?.id as string;
+  const previewQuery = String(searchParams?.get("preview") || "")
+    .trim()
+    .toLowerCase();
 
   const [record, setRecord] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -59,7 +81,11 @@ export default function ViewDispatchPage() {
   const [ewayCancelOpen, setEwayCancelOpen] = useState(false);
   const [ewayPreview, setEwayPreview] =
     useState<DispatchPreviewEwayBillResult | null>(null);
-
+  const [attachmentPreview, setAttachmentPreview] = useState<{
+    title: string;
+    kind: DispatchAttachmentKind;
+  } | null>(null);
+  const [attachmentDownloadBusy, setAttachmentDownloadBusy] = useState(false);
   const refresh = useCallback(() => {
     if (!id) return Promise.resolve();
     return getDispatchById(id)
@@ -75,6 +101,27 @@ export default function ViewDispatchPage() {
     setLoading(true);
     refresh().finally(() => setLoading(false));
   }, [id, refresh]);
+
+  // Excel report preview links open this page with ?preview=pod|lr_receipt
+  useEffect(() => {
+    if (!record || loading) return;
+    if (previewQuery !== "pod" && previewQuery !== "lr_receipt") return;
+
+    if (previewQuery === "pod") {
+      if (!record.pod_attachment_url) {
+        showToast("POD file is not available for this dispatch.", "error");
+        return;
+      }
+      setAttachmentPreview({ title: "POD File", kind: "pod" });
+      return;
+    }
+
+    if (!record.lr_receipt_attachment_url) {
+      showToast("LR receipt file is not available for this dispatch.", "error");
+      return;
+    }
+    setAttachmentPreview({ title: "LR Receipt File", kind: "lr_receipt" });
+  }, [record, loading, previewQuery]);
 
   const isStockTransfer = record?.source_type === "stock_transfer";
   const hasSalesInvoice = Boolean(
@@ -344,6 +391,10 @@ export default function ViewDispatchPage() {
                 { label: "Transport Mode", value: record.transport_mode },
                 { label: "Transporter Name", value: record.transporter },
                 { label: "Transporter ID", value: record.transporter_id },
+                {
+                  label: "Secondary Transporter Name",
+                  value: record.secondary_transporter_name,
+                },
                 { label: "Vehicle Number", value: record.vehicle_number },
                 {
                   label: "Distance (KM)",
@@ -366,6 +417,12 @@ export default function ViewDispatchPage() {
                     ? new Date(record.transport_doc_date).toLocaleDateString()
                     : null,
                 },
+                {
+                  label: "POD Date",
+                  value: record.pod_date
+                    ? new Date(record.pod_date).toLocaleDateString()
+                    : null,
+                },
               ].map((item) => (
                 <div key={item.label}>
                   <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">
@@ -376,6 +433,60 @@ export default function ViewDispatchPage() {
                   </p>
                 </div>
               ))}
+            </div>
+
+            <div className="mt-5 border-t border-border/80 pt-4 space-y-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Attachments
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5">
+                <div>
+                  <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">
+                    POD File
+                  </p>
+                  <p className="text-sm font-bold text-foreground mt-1">
+                    {record.pod_attachment_url ? (
+                      <button
+                        type="button"
+                        className="text-brand-700 hover:underline"
+                        onClick={() =>
+                          setAttachmentPreview({
+                            title: "POD File",
+                            kind: "pod",
+                          })
+                        }
+                      >
+                        View POD
+                      </button>
+                    ) : (
+                      "—"
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">
+                    LR Receipt File
+                  </p>
+                  <p className="text-sm font-bold text-foreground mt-1">
+                    {record.lr_receipt_attachment_url ? (
+                      <button
+                        type="button"
+                        className="text-brand-700 hover:underline"
+                        onClick={() =>
+                          setAttachmentPreview({
+                            title: "LR Receipt File",
+                            kind: "lr_receipt",
+                          })
+                        }
+                      >
+                        View LR Receipt
+                      </button>
+                    ) : (
+                      "—"
+                    )}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -567,6 +678,57 @@ export default function ViewDispatchPage() {
         cancelling={ewayBusy}
         onConfirmCancel={(input) => void handleConfirmCancelEway(input)}
       />
+
+      <Dialog
+        open={Boolean(attachmentPreview)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAttachmentPreview(null);
+            setAttachmentDownloadBusy(false);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle>{attachmentPreview?.title || "Attachment"}</DialogTitle>
+          </DialogHeader>
+          {attachmentPreview ? (
+            <div className="min-h-[280px] flex-1 overflow-auto rounded-md border border-border bg-muted/20 p-2">
+              <AttachmentPreviewBody
+                title={attachmentPreview.title}
+                dispatchId={id}
+                kind={attachmentPreview.kind}
+              />
+            </div>
+          ) : null}
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs"
+              disabled={!attachmentPreview || attachmentDownloadBusy}
+              onClick={() => {
+                if (!attachmentPreview) return;
+                setAttachmentDownloadBusy(true);
+                void downloadDispatchAttachmentFile(id, attachmentPreview.kind)
+                  .catch((error) => {
+                    showToast(
+                      error instanceof Error
+                        ? error.message
+                        : "Failed to download attachment.",
+                      "error",
+                    );
+                  })
+                  .finally(() => setAttachmentDownloadBusy(false));
+              }}
+            >
+              <Download className="w-3.5 h-3.5 mr-1" />
+              {attachmentDownloadBusy ? "Downloading…" : "Download"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

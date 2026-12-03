@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { ChevronDown, Download, Mail, Pencil } from "lucide-react";
+import { ChevronDown, Download, Mail } from "lucide-react";
 import { showToast } from "@/lib/toast";
 import { dispatchAccountsDataChanged } from "@/lib/accounts/accounts-data-events";
 import { SendSalesInvoiceEmailModal } from "@/app/(app)/accounts/transactions/invoices/SendSalesInvoiceEmailModal";
@@ -40,7 +40,14 @@ import { GoodsInvoiceAdditionalChargesEditor } from "./components/GoodsInvoiceAd
 import { InvoiceViewStatutorySection } from "./components/InvoiceViewStatutorySection";
 import { EwayBillPreviewDialog } from "./components/EwayBillPreviewDialog";
 import { EwayBillCancelDialog } from "./components/EwayBillCancelDialog";
-import { EditTransportDetailsDialog } from "./components/EditTransportDetailsDialog";
+import {
+  recordToTransportState,
+  transportStateToPayload,
+} from "./components/EditTransportDetailsDialog";
+import {
+  GoodsTransportStatutorySection,
+  type GoodsTransportStatutoryState,
+} from "./components/GoodsTransportStatutorySection";
 import { downloadSalesInvoiceEwayBillPdf } from "./eway-bill-official-pdf";
 import { downloadInvoicePdf } from "./invoice-pdf";
 import {
@@ -726,8 +733,9 @@ export default function InvoiceViewPageClient({
     null,
   );
   const [ewayCancelOpen, setEwayCancelOpen] = useState(false);
-  const [transportEditOpen, setTransportEditOpen] = useState(false);
   const [transportSaving, setTransportSaving] = useState(false);
+  const [transportDraft, setTransportDraft] =
+    useState<GoodsTransportStatutoryState | null>(null);
 
   const listHref = useMemo(
     () =>
@@ -794,6 +802,35 @@ export default function InvoiceViewPageClient({
     }
     return map;
   }, []);
+
+  const isServiceViewEarly = record?.sourceType === "service";
+  const hasTransportEarly = Boolean(
+    record?.transportMode ||
+      record?.transporterName ||
+      record?.secondaryTransporterName ||
+      record?.vehicleNo ||
+      record?.lrNo ||
+      record?.transportDocNo ||
+      record?.distanceKm,
+  );
+  const showTransportSectionEarly =
+    Boolean(record) &&
+    !isServiceViewEarly &&
+    Boolean(record?.salesInvoiceId) &&
+    (hasTransportEarly || Boolean(record?.sourceDispatchId));
+  const canEditTransportEarly =
+    showTransportSectionEarly &&
+    record?.invoiceStatus !== "cancelled" &&
+    Boolean(record?.salesInvoiceId) &&
+    SalesInvoiceService.isUuid(String(record?.salesInvoiceId || ""));
+
+  useEffect(() => {
+    if (!record || !canEditTransportEarly) {
+      setTransportDraft(null);
+      return;
+    }
+    setTransportDraft(recordToTransportState(record));
+  }, [record, canEditTransportEarly]);
 
   if (loadError) {
     return (
@@ -869,6 +906,7 @@ export default function InvoiceViewPageClient({
   const hasTransport = Boolean(
     record.transportMode ||
       record.transporterName ||
+      record.secondaryTransporterName ||
       record.vehicleNo ||
       record.lrNo ||
       record.transportDocNo ||
@@ -892,12 +930,12 @@ export default function InvoiceViewPageClient({
   const canGenerateStatutory =
     record.invoiceStatus !== "cancelled" && Boolean(record.salesInvoiceId);
 
-  const handleSaveTransportDetails = async (
-    payload: UpdateTransportDetailsPayload,
-  ) => {
-    if (!record?.salesInvoiceId || transportSaving) return;
+  const handleSaveTransportDetails = async () => {
+    if (!record?.salesInvoiceId || !transportDraft || transportSaving) return;
     setTransportSaving(true);
     try {
+      const payload: UpdateTransportDetailsPayload =
+        transportStateToPayload(transportDraft);
       const result = await SalesInvoiceService.updateTransportDetails(
         String(record.salesInvoiceId),
         payload,
@@ -909,7 +947,6 @@ export default function InvoiceViewPageClient({
           "warning",
         );
       }
-      setTransportEditOpen(false);
       await refresh();
     } catch (e) {
       showToast(
@@ -1354,44 +1391,85 @@ export default function InvoiceViewPageClient({
                 canEditTransport ? (
                   <Button
                     type="button"
-                    variant="outline"
                     size="sm"
-                    className="h-7 gap-1.5 text-xs"
-                    onClick={() => setTransportEditOpen(true)}
+                    className="h-7 text-xs"
+                    disabled={transportSaving || !transportDraft}
+                    onClick={() => void handleSaveTransportDetails()}
                   >
-                    <Pencil className="h-3.5 w-3.5" />
-                    Edit transporter
+                    {transportSaving ? "Saving…" : "Save transporter details"}
                   </Button>
                 ) : null
               }
             >
-              {hasTransport ? (
-                <div className={cn(INVOICE_FORM_GRID_CLASS, "lg:grid-cols-3 xl:grid-cols-5")}>
-                  <Field label="Transport Mode" value={record.transportMode} />
-                  <Field label="Transporter Name" value={record.transporterName} />
-                  <Field label="Transporter ID" value={record.transporterId} />
-                  <Field label="Vehicle No." value={record.vehicleNo} />
-                  {!isStockTransferView ? (
-                    <Field
-                      label="Distance (KM)"
-                      value={
-                        record.distanceKm != null && record.distanceKm > 0
-                          ? String(record.distanceKm)
-                          : ""
-                      }
-                    />
+              {canEditTransport && transportDraft ? (
+                <div className="space-y-3">
+                  <p className="text-xs text-muted-foreground">
+                    Primary transporter details are used for E-Way Bill. Secondary
+                    transporter and document fields are operational only. Invoice
+                    amounts and posting are not changed.
+                  </p>
+                  {record.ewayBillStatus === "generated" ? (
+                    <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      An E-Way Bill is already generated for this invoice. After
+                      saving, cancel and regenerate the E-Way Bill if the
+                      statutory transport details must match the new values.
+                    </div>
                   ) : null}
-                  <Field label="LR / Lorry Receipt No." value={record.lrNo} />
-                  <Field label="LR Date" value={formatDisplayDate(record.lrDate)} />
-                  <Field label="Transport Doc No." value={record.transportDocNo} />
-                  <Field label="Transport Doc Date" value={formatDisplayDate(record.transportDocDate)} />
+                  <GoodsTransportStatutorySection
+                    value={transportDraft}
+                    onChange={(patch) =>
+                      setTransportDraft((prev) =>
+                        prev ? { ...prev, ...patch } : prev,
+                      )
+                    }
+                    hideDistance={isStockTransferView}
+                  />
+                </div>
+              ) : hasTransport ? (
+                <div className="space-y-3">
+                  <div
+                    className={cn(
+                      INVOICE_FORM_GRID_CLASS,
+                      "lg:grid-cols-3 xl:grid-cols-5",
+                    )}
+                  >
+                    <Field label="Transport Mode" value={record.transportMode} />
+                    <Field label="Transporter Name" value={record.transporterName} />
+                    <Field label="Transporter ID" value={record.transporterId} />
+                    <Field label="Vehicle No." value={record.vehicleNo} />
+                    {!isStockTransferView ? (
+                      <Field
+                        label="Distance (KM)"
+                        value={
+                          record.distanceKm != null && record.distanceKm > 0
+                            ? String(record.distanceKm)
+                            : ""
+                        }
+                      />
+                    ) : null}
+                  </div>
+                  <div
+                    className={cn(
+                      INVOICE_FORM_GRID_CLASS,
+                      "lg:grid-cols-3 xl:grid-cols-5",
+                    )}
+                  >
+                    <Field
+                      label="Secondary Transporter Name"
+                      value={record.secondaryTransporterName}
+                    />
+                    <Field label="LR / Lorry Receipt No." value={record.lrNo} />
+                    <Field label="LR Date" value={formatDisplayDate(record.lrDate)} />
+                    <Field label="Transport Doc No." value={record.transportDocNo} />
+                    <Field
+                      label="Transport Doc Date"
+                      value={formatDisplayDate(record.transportDocDate)}
+                    />
+                  </div>
                 </div>
               ) : (
                 <p className="text-xs text-muted-foreground">
                   No transporter details yet.
-                  {canEditTransport
-                    ? " Use Edit transporter to add them."
-                    : null}
                 </p>
               )}
             </VoucherFormSectionCard>
@@ -1552,20 +1630,6 @@ export default function InvoiceViewPageClient({
         onConfirmCancel={(input) => void handleConfirmCancelEway(input)}
       />
 
-      {canEditTransport ? (
-        <EditTransportDetailsDialog
-          open={transportEditOpen}
-          onClose={() => {
-            if (transportSaving) return;
-            setTransportEditOpen(false);
-          }}
-          record={record}
-          saving={transportSaving}
-          hideDistance={isStockTransferView}
-          ewayGenerated={record.ewayBillStatus === "generated"}
-          onSave={(payload) => void handleSaveTransportDetails(payload)}
-        />
-      ) : null}
     </div>
   );
 }
