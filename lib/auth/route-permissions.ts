@@ -15,6 +15,8 @@ export interface RoutePermissionRule {
   /** Auth-only when omitted / empty candidates. */
   candidates?: ModuleSubmoduleRef[];
   action?: PermissionAction;
+  /** When true, route is always denied (even if the user still has the old permission). */
+  blocked?: boolean;
 }
 
 const ref = (module: string, submodule: string): ModuleSubmoduleRef => ({ module, submodule });
@@ -57,7 +59,8 @@ export const ROUTE_PERMISSION_RULES: RoutePermissionRule[] = [
   { prefix: "/sales/orders", candidates: [ref("sales", "salesOrder")] },
   { prefix: "/sales/sample-order", candidates: [ref("sales", "sample_orders")] },
   { prefix: "/sales/stock-transfer", candidates: [ref("sales", "stock_transfers")] },
-  { prefix: "/sales/scheme-progress", candidates: [ref("sales", "scheme_progress")] },
+  // Scheme Progress temporarily unavailable for everyone (permission ignored).
+  { prefix: "/sales/scheme-progress", blocked: true, candidates: [ref("sales", "scheme_progress")] },
 
   { prefix: "/warehouse/grn", candidates: [ref("warehouse", "grn")] },
   { prefix: "/warehouse/qc", candidates: [ref("warehouse", "qc")] },
@@ -213,7 +216,8 @@ export const NAV_PERMISSION_MAP: Record<string, ModuleSubmoduleRef[]> = {
   "/sales/orders": [ref("sales", "salesOrder")],
   "/sales/sample-order": [ref("sales", "sample_orders")],
   "/sales/stock-transfer": [ref("sales", "stock_transfers")],
-  "/sales/scheme-progress": [ref("sales", "scheme_progress")],
+  // Scheme Progress nav hidden / route blocked — keep out of nav map
+  // "/sales/scheme-progress": [ref("sales", "scheme_progress")],
 
   "/warehouse/grn": [ref("warehouse", "grn")],
   "/warehouse/qc": [ref("warehouse", "qc")],
