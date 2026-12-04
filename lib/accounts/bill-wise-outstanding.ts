@@ -91,6 +91,19 @@ export function billWiseOutstandingHref(
   return from ? `${base}?from=${from}` : base;
 }
 
+/** Dedicated page to allocate one on-account / advance receipt against open invoices. */
+export function billWiseAllocateAdvanceHref(opts: {
+  ledgerKey: string;
+  advanceOpenItemId: string;
+  from?: string | null;
+}): string {
+  const base = `${CHART_OF_ACCOUNTS_HREF}/ledgers/${encodeURIComponent(
+    opts.ledgerKey,
+  )}/bill-wise/allocate-advance/${encodeURIComponent(opts.advanceOpenItemId)}`;
+  const from = opts.from?.trim();
+  return from ? `${base}?from=${encodeURIComponent(from)}` : base;
+}
+
 /**
  * Visible for:
  * - Customer ledgers under Sundry Debtors / Supplier ledgers under Sundry Creditors

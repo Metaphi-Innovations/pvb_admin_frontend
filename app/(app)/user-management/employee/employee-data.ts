@@ -302,7 +302,8 @@ export const PERMISSION_REGISTRY: PermModule[] = [
       { id: "salesOrder", label: "Sales Orders", actions: ["view", "create", "edit", "delete", "approve", "export"] },
       { id: "sample_orders", label: "Sample Orders", actions: ["view", "create", "edit", "delete", "approve", "export"] },
       { id: "stock_transfers", label: "Stock Transfer", actions: ["view", "create", "edit", "delete", "approve", "export"] },
-      { id: "scheme_progress", label: "Scheme Progress", actions: ["view", "create", "edit", "delete", "approve", "export"] },
+      // Scheme Progress hidden from permissions UI for now
+      // { id: "scheme_progress", label: "Scheme Progress", actions: ["view", "create", "edit", "delete", "approve", "export"] },
     ],
   },
   {

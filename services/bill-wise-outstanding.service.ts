@@ -1,9 +1,12 @@
 import { axiosInstance } from "@/api/axios";
 import { API_ENDPOINTS } from "@/api/endpoints";
 import type {
+  AllocateOnAccountPayload,
+  AllocateOnAccountResultApi,
   BillWiseOutstandingDetailApi,
   BillWiseOutstandingListQuery,
   BillWiseOutstandingListResultApi,
+  OnAccountReceiptsResultApi,
 } from "@/types/bill-wise-outstanding.types";
 
 function extractErrorMessage(error: unknown, fallback: string): string {
@@ -78,7 +81,8 @@ export const BillWiseOutstandingService = {
             partyLedgerId: query.partyLedgerId,
             status: query.status,
             search: query.search,
-            openOutstandingOnly: query.openOutstandingOnly,
+            openOutstandingOnly:
+              query.openOutstandingOnly === true ? "true" : undefined,
             page: query.page,
             limit: query.limit,
             sortBy: query.sortBy,
@@ -106,7 +110,8 @@ export const BillWiseOutstandingService = {
             branchId: query.branchId,
             status: query.status,
             search: query.search,
-            openOutstandingOnly: query.openOutstandingOnly,
+            openOutstandingOnly:
+              query.openOutstandingOnly === true ? "true" : undefined,
             page: query.page,
             limit: query.limit,
             sortBy: query.sortBy,
@@ -134,5 +139,33 @@ export const BillWiseOutstandingService = {
       );
       return unwrapData<BillWiseOutstandingDetailApi>(response);
     }, "Failed to load bill outstanding detail.");
+  },
+
+  async listOnAccountReceipts(
+    partyLedgerId: string,
+  ): Promise<OnAccountReceiptsResultApi> {
+    return withBwoError(async () => {
+      const response = await axiosInstance.get(
+        API_ENDPOINTS.ACCOUNTS.BILL_WISE_OUTSTANDING.ON_ACCOUNT_RECEIPTS(
+          partyLedgerId,
+        ),
+      );
+      return unwrapData<OnAccountReceiptsResultApi>(response);
+    }, "Failed to load on-account receipts.");
+  },
+
+  async allocateOnAccount(
+    partyLedgerId: string,
+    payload: AllocateOnAccountPayload,
+  ): Promise<AllocateOnAccountResultApi> {
+    return withBwoError(async () => {
+      const response = await axiosInstance.post(
+        API_ENDPOINTS.ACCOUNTS.BILL_WISE_OUTSTANDING.ALLOCATE_ON_ACCOUNT(
+          partyLedgerId,
+        ),
+        payload,
+      );
+      return unwrapData<AllocateOnAccountResultApi>(response);
+    }, "Failed to allocate on-account advance.");
   },
 };

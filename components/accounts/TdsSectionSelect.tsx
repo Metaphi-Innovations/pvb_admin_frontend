@@ -12,7 +12,6 @@ import {
 import {
   getActiveTDSMasters,
   getTdsSectionCode,
-  formatTdsRateDisplay,
 } from "@/app/(app)/masters/tds/tds-data";
 import {
   resolveTdsPayableLedger,
@@ -65,7 +64,7 @@ export function TdsSectionSelect({
         <SelectContent>
           {sections.map((t) => (
             <SelectItem key={t.id} value={String(t.id)} className="text-xs">
-              {formatTdsRateDisplay(t.tdsRate)} {getTdsSectionCode(t)} — {t.sectionName}
+              {t.sectionName.trim() || getTdsSectionCode(t)}
             </SelectItem>
           ))}
         </SelectContent>

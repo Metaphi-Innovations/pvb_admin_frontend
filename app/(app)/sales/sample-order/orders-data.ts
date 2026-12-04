@@ -556,8 +556,7 @@ export function createEmptyLineItem(): SalesOrderLineItem {
     productCode: "",
     productName: "",
     availableStock: 0,
-    // Stock is inwarded as CASE; sample packing allocates CASE sellable rows only.
-    quantityType: "Case",
+    quantityType: "Piece",
     caseQuantity: 0,
     pieceQuantity: 0,
     quantity: 0,

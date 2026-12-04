@@ -388,8 +388,8 @@ export function formatTdsSummary(record: TDSMaster): string {
 export function toTdsSelectOptions(records: TDSMaster[]) {
   return records.map((t) => ({
     value: String(t.id),
-    label: `${formatTdsRateDisplay(t.tdsRate)} ${getTdsSectionCode(t)}`,
-    sublabel: t.sectionName,
+    label: t.sectionName.trim() || getTdsSectionCode(t),
+    sublabel: formatTdsRateDisplay(t.tdsRate),
   }));
 }
 

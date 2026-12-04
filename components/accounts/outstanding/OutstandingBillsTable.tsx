@@ -16,6 +16,8 @@ import {
   AccountsViewAction,
   accountsActionColClass,
 } from "@/components/accounts/AccountsTableActions";
+import { AccountsMoneyInput } from "@/components/accounts/AccountsMoneyInput";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   formatOutstandingReportDate,
 } from "@/lib/accounts/bill-wise-outstanding-display";
@@ -107,6 +109,11 @@ export function OutstandingBillsTable({
   sortOrder,
   onSort,
   onView,
+  allocationMode = false,
+  selectedOpenItemIds,
+  allocationAmounts,
+  onToggleInvoice,
+  onAllocationAmountChange,
 }: {
   rows: OutstandingBillDisplayRow[];
   loading?: boolean;
@@ -117,17 +124,33 @@ export function OutstandingBillsTable({
   sortOrder?: "asc" | "desc";
   onSort?: (key: string) => void;
   onView?: (row: OutstandingBillDisplayRow) => void;
+  /** When true, show Select + Allocation Amount columns for on-account allocate. */
+  allocationMode?: boolean;
+  selectedOpenItemIds?: Record<string, boolean>;
+  allocationAmounts?: Record<string, number | string>;
+  onToggleInvoice?: (row: OutstandingBillDisplayRow) => void;
+  onAllocationAmountChange?: (openItemId: string, value: number) => void;
 }) {
   const handleSort = (key: string) => {
     if (!SORTABLE[key] || !onSort) return;
     onSort(key);
   };
 
+  const colSpan = allocationMode ? 11 : 9;
+
   return (
     <AccountsTableScroll className="flex-1 min-h-0">
-      <AccountsTable minWidth={1200} className="text-xs financial-report">
+      <AccountsTable
+        minWidth={allocationMode ? 1360 : 1200}
+        className="text-xs financial-report"
+      >
         <AccountsTableHead>
           <AccountsTableHeadRow>
+            {allocationMode ? (
+              <AccountsTableHeadCell align="center" className="w-12">
+                Select
+              </AccountsTableHeadCell>
+            ) : null}
             <SortHeader
               label={`${docLabel} No.`}
               colKey="documentNumber"
@@ -173,6 +196,11 @@ export function OutstandingBillsTable({
               onSort={handleSort}
               align="right"
             />
+            {allocationMode ? (
+              <AccountsTableHeadCell align="right">
+                Allocation Amount
+              </AccountsTableHeadCell>
+            ) : null}
             <SortHeader
               label="Ageing Days"
               colKey="ageingDays"
@@ -194,14 +222,14 @@ export function OutstandingBillsTable({
         <AccountsTableBody>
           {loading ? (
             <AccountsTableRow>
-              <AccountsTableCell colSpan={9} className="accounts-table-empty">
+              <AccountsTableCell colSpan={colSpan} className="accounts-table-empty">
                 Loading bill-wise outstanding…
               </AccountsTableCell>
             </AccountsTableRow>
           ) : error ? (
             <AccountsTableRow>
               <AccountsTableCell
-                colSpan={9}
+                colSpan={colSpan}
                 className="accounts-table-empty text-red-600"
               >
                 {error}
@@ -209,66 +237,93 @@ export function OutstandingBillsTable({
             </AccountsTableRow>
           ) : rows.length === 0 ? (
             <AccountsTableRow>
-              <AccountsTableCell colSpan={9} className="accounts-table-empty">
+              <AccountsTableCell colSpan={colSpan} className="accounts-table-empty">
                 {emptyMessage}
               </AccountsTableCell>
             </AccountsTableRow>
           ) : (
-            rows.map((row) => (
-              <AccountsTableRow key={row.openItemId} className="group">
-                <AccountsTableCell mono>
-                  <span className="text-xs font-semibold text-brand-700">
-                    {row.documentNumber}
-                  </span>
-                </AccountsTableCell>
-                <AccountsTableCell>
-                  {formatOutstandingReportDate(row.invoiceDate)}
-                </AccountsTableCell>
-                <AccountsTableCell>
-                  {formatOutstandingReportDate(row.dueDate)}
-                </AccountsTableCell>
-                <AccountsTableCell align="right" money>
-                  {formatMoney(row.originalAmount)}
-                </AccountsTableCell>
-                <AccountsTableCell align="right" money>
-                  {formatMoney(row.adjustedAmount)}
-                </AccountsTableCell>
-                <AccountsTableCell align="right" money>
-                  <span className="font-semibold">{formatMoney(row.outstandingAmount)}</span>
-                </AccountsTableCell>
-                <AccountsTableCell align="right">
-                  <span
-                    className={cn(
-                      "tabular-nums text-xs",
-                      row.isOverdue && "text-red-600 font-semibold",
-                    )}
-                  >
-                    {Math.max(0, Math.floor(row.ageingDays || 0))}
-                  </span>
-                </AccountsTableCell>
-                <AccountsTableCell>
-                  <span
-                    className={cn(
-                      "inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium",
-                      statusPillClass(row.displayStatus),
-                    )}
-                  >
-                    {statusDisplayLabel(row.displayStatus)}
-                  </span>
-                </AccountsTableCell>
-                <AccountsTableCell align="right" actions="single">
-                  <AccountsTableActionCell variant="single">
-                    <AccountsViewAction
-                      title={`View ${docLabel.toLowerCase()}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onView?.(row);
-                      }}
-                    />
-                  </AccountsTableActionCell>
-                </AccountsTableCell>
-              </AccountsTableRow>
-            ))
+            rows.map((row) => {
+              const selected = !!selectedOpenItemIds?.[row.openItemId];
+              return (
+                <AccountsTableRow key={row.openItemId} className="group">
+                  {allocationMode ? (
+                    <AccountsTableCell align="center">
+                      <Checkbox
+                        checked={selected}
+                        disabled={row.outstandingAmount <= 0.009}
+                        onCheckedChange={() => onToggleInvoice?.(row)}
+                        aria-label={`Select ${row.documentNumber}`}
+                      />
+                    </AccountsTableCell>
+                  ) : null}
+                  <AccountsTableCell mono>
+                    <span className="text-xs font-semibold text-brand-700">
+                      {row.documentNumber}
+                    </span>
+                  </AccountsTableCell>
+                  <AccountsTableCell>
+                    {formatOutstandingReportDate(row.invoiceDate)}
+                  </AccountsTableCell>
+                  <AccountsTableCell>
+                    {formatOutstandingReportDate(row.dueDate)}
+                  </AccountsTableCell>
+                  <AccountsTableCell align="right" money>
+                    {formatMoney(row.originalAmount)}
+                  </AccountsTableCell>
+                  <AccountsTableCell align="right" money>
+                    {formatMoney(row.adjustedAmount)}
+                  </AccountsTableCell>
+                  <AccountsTableCell align="right" money>
+                    <span className="font-semibold">
+                      {formatMoney(row.outstandingAmount)}
+                    </span>
+                  </AccountsTableCell>
+                  {allocationMode ? (
+                    <AccountsTableCell align="right">
+                      <AccountsMoneyInput
+                        className="h-8 text-xs font-medium w-28 ml-auto"
+                        disabled={!selected}
+                        value={allocationAmounts?.[row.openItemId] ?? ""}
+                        onChange={(v) =>
+                          onAllocationAmountChange?.(row.openItemId, v)
+                        }
+                      />
+                    </AccountsTableCell>
+                  ) : null}
+                  <AccountsTableCell align="right">
+                    <span
+                      className={cn(
+                        "tabular-nums text-xs",
+                        row.isOverdue && "text-red-600 font-semibold",
+                      )}
+                    >
+                      {Math.max(0, Math.floor(row.ageingDays || 0))}
+                    </span>
+                  </AccountsTableCell>
+                  <AccountsTableCell>
+                    <span
+                      className={cn(
+                        "inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium",
+                        statusPillClass(row.displayStatus),
+                      )}
+                    >
+                      {statusDisplayLabel(row.displayStatus)}
+                    </span>
+                  </AccountsTableCell>
+                  <AccountsTableCell align="right" actions="single">
+                    <AccountsTableActionCell variant="single">
+                      <AccountsViewAction
+                        title={`View ${docLabel.toLowerCase()}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onView?.(row);
+                        }}
+                      />
+                    </AccountsTableActionCell>
+                  </AccountsTableCell>
+                </AccountsTableRow>
+              );
+            })
           )}
         </AccountsTableBody>
       </AccountsTable>

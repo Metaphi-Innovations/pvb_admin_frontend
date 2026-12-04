@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Info } from "lucide-react";
 import { AccountsPageShell } from "@/components/accounts/AccountsPageShell";
 import { accountsBreadcrumb } from "@/lib/accounts/accounts-nav";
 import { useAccountsSectionRefresh } from "@/lib/accounts/use-accounts-section-refresh";
@@ -22,6 +22,12 @@ import {
 import { receiptViewPath } from "@/app/(app)/accounts/vouchers/receipt/receipt-voucher-utils";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   AccountsTable,
   AccountsTableBody,
@@ -42,6 +48,53 @@ import {
   AccountsViewAction,
   accountsActionColClass,
 } from "@/components/accounts/AccountsTableActions";
+
+function parseReceiptInvoiceLabels(invoiceNos: string): string[] {
+  const raw = invoiceNos.trim();
+  if (!raw || raw === "—" || raw === "Advance / Unallocated") return [];
+  return raw
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function ReceiptInvoiceNosCell({ invoiceNos }: { invoiceNos: string }) {
+  const labels = parseReceiptInvoiceLabels(invoiceNos);
+  if (labels.length === 0) {
+    return <>{invoiceNos || "—"}</>;
+  }
+  if (labels.length <= 2) {
+    return <span>{labels.join(", ")}</span>;
+  }
+  return (
+    <div className="flex items-center gap-1.5 min-w-0">
+      <span className="truncate">{labels.slice(0, 2).join(", ")}</span>
+      <TooltipProvider delayDuration={150}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              className="inline-flex shrink-0 p-0.5 rounded text-muted-foreground hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+              aria-label={`Show all ${labels.length} linked invoices`}
+            >
+              <Info className="h-3.5 w-3.5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="top" className="max-w-xs max-h-48 overflow-y-auto">
+            <p className="mb-1 font-semibold text-[11px]">
+              Linked invoices ({labels.length})
+            </p>
+            <ul className="space-y-0.5 font-mono text-[10px]">
+              {labels.map((label) => (
+                <li key={label}>{label}</li>
+              ))}
+            </ul>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    </div>
+  );
+}
 
 export default function CustomerOutstandingDetailClient() {
   const params = useParams();
@@ -405,8 +458,10 @@ export default function CustomerOutstandingDetailClient() {
                       <AccountsTableCell align="right" money>
                         {formatMoney(receipt.allocatedAmount)}
                       </AccountsTableCell>
-                      <AccountsTableCell mono title={receipt.invoiceNos}>
-                        {receipt.invoiceNos || "—"}
+                      <AccountsTableCell mono>
+                        <ReceiptInvoiceNosCell
+                          invoiceNos={receipt.invoiceNos || "—"}
+                        />
                       </AccountsTableCell>
                       <AccountsTableCell>{receipt.bankAccount}</AccountsTableCell>
                       <AccountsTableCell mono>{receipt.referenceNo}</AccountsTableCell>

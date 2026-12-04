@@ -281,7 +281,8 @@ export default function AccountsTdsLedgerFormClient({
                   >
                     <span className={selectedMaster ? "text-foreground" : "text-muted-foreground"}>
                       {selectedMaster
-                        ? `${getTdsSectionCode(selectedMaster)} — ${selectedMaster.sectionName}`
+                        ? selectedMaster.sectionName.trim() ||
+                          getTdsSectionCode(selectedMaster)
                         : "Select TDS section from master…"}
                     </span>
                     <ChevronsUpDown className="w-4 h-4 text-muted-foreground flex-shrink-0" />
@@ -322,12 +323,14 @@ export default function AccountsTdsLedgerFormClient({
                           )}
                         >
                           <span className="flex-1 min-w-0">
-                            <span className="font-mono text-xs font-semibold text-brand-700">
-                              {getTdsSectionCode(m)}
+                            <span className="text-foreground font-medium">
+                              {m.sectionName.trim() || getTdsSectionCode(m)}
                             </span>
-                            <span className="text-foreground ml-1.5">{m.sectionName}</span>
                             <span className="block text-[11px] text-muted-foreground mt-0.5">
                               {formatTdsRateDisplay(m.tdsRate)}
+                              {getTdsSectionCode(m)
+                                ? ` · ${getTdsSectionCode(m)}`
+                                : ""}
                             </span>
                           </span>
                           {form.tdsMasterId === m.id ? (

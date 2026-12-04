@@ -115,6 +115,8 @@ export type CreateFromDispatchPayload = {
   transport_doc_number?: string | null;
   transport_doc_date?: string | null;
   approx_distance?: number | string | null;
+  /** Operational only — not used for E-Way Bill. */
+  secondary_transporter_name?: string | null;
   irn_number?: string | null;
   acknowledgement_number?: string | null;
   acknowledgement_date?: string | null;
@@ -146,6 +148,8 @@ export type UpdateTransportDetailsPayload = {
   transport_doc_number?: string | null;
   transport_doc_date?: string | null;
   approx_distance?: number | string | null;
+  /** Operational only — not used for E-Way Bill. */
+  secondary_transporter_name?: string | null;
 };
 
 export type UpdateTransportDetailsResult = {
@@ -163,6 +167,7 @@ export type UpdateTransportDetailsResult = {
     transport_doc_number?: string | null;
     transport_doc_date?: string | null;
     approx_distance?: number | string | null;
+    secondary_transporter_name?: string | null;
   };
   eway_bill_stale_warning?: boolean;
 };
@@ -385,6 +390,10 @@ export type SalesInvoiceListDto = {
     transport_doc_number?: string | null;
     transport_doc_date?: string | null;
     approx_distance?: number | string | null;
+    secondary_transporter_name?: string | null;
+    pod_date?: string | null;
+    pod_attachment_url?: string | null;
+    lr_receipt_attachment_url?: string | null;
   } | null;
   narration?: string | null;
   remarks?: string | null;
@@ -452,6 +461,10 @@ export type SalesInvoiceDetailDto = SalesInvoiceListDto & {
     transport_doc_number?: string | null;
     transport_doc_date?: string | null;
     approx_distance?: number | string | null;
+    secondary_transporter_name?: string | null;
+    pod_date?: string | null;
+    pod_attachment_url?: string | null;
+    lr_receipt_attachment_url?: string | null;
   } | null;
   billing_address_snapshot?: Record<string, unknown> | null;
   shipping_address_snapshot?: Record<string, unknown> | null;
@@ -534,6 +547,7 @@ export type PrepareDispatchInvoiceDto = {
     transport_doc_number?: string | null;
     transport_doc_date?: string | null;
     approx_distance?: number | string | null;
+    secondary_transporter_name?: string | null;
     remarks?: string | null;
   };
   sales_order: {
@@ -1455,6 +1469,8 @@ export function mapSalesInvoiceDetailToRecord(
     vehicleNo: asString(dto.dispatch?.vehicle_number) || undefined,
     transporterName: asString(dto.dispatch?.transporter) || undefined,
     transporterId: asString(dto.dispatch?.transporter_id) || undefined,
+    secondaryTransporterName:
+      asString(dto.dispatch?.secondary_transporter_name) || undefined,
     transportMode: asString(dto.dispatch?.transport_mode) || undefined,
     lrNo: asString(dto.dispatch?.lr_number) || undefined,
     lrDate: asDateOnly(dto.dispatch?.lr_date) || undefined,

@@ -19,7 +19,7 @@ import {
 import type { UpdateTransportDetailsPayload } from "@/services/sales-invoice.service";
 import "./../sales-order-invoice-form-compact.css";
 
-function recordToTransportState(
+export function recordToTransportState(
   record: InvoiceRecord,
 ): GoodsTransportStatutoryState {
   return {
@@ -27,6 +27,7 @@ function recordToTransportState(
     transportMode: record.transportMode || "",
     transporterName: record.transporterName || "",
     transporterId: record.transporterId || "",
+    secondaryTransporterName: record.secondaryTransporterName || "",
     vehicleNo: record.vehicleNo || "",
     lrNo: record.lrNo || "",
     lrDate: record.lrDate || "",
@@ -56,6 +57,7 @@ export function transportStateToPayload(
     transport_doc_date: state.transportDocDate.trim() || null,
     approx_distance:
       distanceKm != null && Number.isFinite(distanceKm) ? distanceKm : null,
+    secondary_transporter_name: state.secondaryTransporterName.trim() || null,
   };
 }
 
@@ -92,12 +94,13 @@ export function EditTransportDetailsDialog({
         if (!next && !saving) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sales-order-invoice-form-compact sm:max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit Transporter Details</DialogTitle>
           <DialogDescription>
-            Update transporter, vehicle, and LR details only. Invoice amounts
-            and posting are not changed.
+            Primary transporter details are used for E-Way Bill. Secondary
+            transporter and document fields are operational only. Invoice
+            amounts and posting are not changed.
           </DialogDescription>
         </DialogHeader>
 
@@ -109,11 +112,15 @@ export function EditTransportDetailsDialog({
           </div>
         ) : null}
 
-        <GoodsTransportStatutorySection
-          value={transport}
-          onChange={(patch) => setTransport((prev) => ({ ...prev, ...patch }))}
-          hideDistance={hideDistance}
-        />
+        <div className="rounded-lg border border-border/80 bg-muted/20 p-3 sm:p-4">
+          <GoodsTransportStatutorySection
+            value={transport}
+            onChange={(patch) =>
+              setTransport((prev) => ({ ...prev, ...patch }))
+            }
+            hideDistance={hideDistance}
+          />
+        </div>
 
         <DialogFooter className="gap-2 sm:gap-0">
           <Button
