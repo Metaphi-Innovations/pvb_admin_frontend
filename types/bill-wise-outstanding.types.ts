@@ -152,3 +152,59 @@ export interface OutstandingBillSettlementDisplay {
   status: string;
   narration?: string;
 }
+
+export type OnAccountAllocationStatusApi =
+  | "UNALLOCATED"
+  | "PARTIALLY_ALLOCATED"
+  | "FULLY_ALLOCATED";
+
+export interface OnAccountPreviousAllocationApi {
+  invoiceOpenItemId: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  allocatedAmount: number;
+  settlementDate: string;
+  settlementId: string;
+}
+
+export interface OnAccountReceiptRowApi {
+  openItemId: string;
+  receiptVoucherId: string | null;
+  receiptNumber: string;
+  receiptDate: string;
+  originalAmount: number;
+  allocatedAmount: number;
+  availableAmount: number;
+  allocationStatus: OnAccountAllocationStatusApi;
+  accountingStatus: BillWiseAccountingStatus;
+  referenceNumber?: string | null;
+  previousAllocations: OnAccountPreviousAllocationApi[];
+}
+
+export interface OnAccountReceiptsResultApi {
+  totalAvailable: number;
+  receipts: OnAccountReceiptRowApi[];
+}
+
+export interface AllocateOnAccountPayload {
+  advanceOpenItemId: string;
+  settlementDate?: string;
+  allocations: Array<{
+    invoiceOpenItemId: string;
+    amount: number;
+  }>;
+}
+
+export interface AllocateOnAccountResultApi {
+  advanceOpenItemId: string;
+  receiptNumber: string;
+  totalAllocated: number;
+  remainingAdvance: number;
+  allocations: Array<{
+    invoiceOpenItemId: string;
+    invoiceNumber: string;
+    allocatedAmount: number;
+    settlementId: string;
+  }>;
+  pendingCreditNoteIds: string[];
+}

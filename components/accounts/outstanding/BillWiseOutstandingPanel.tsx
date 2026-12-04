@@ -10,6 +10,7 @@ import {
   ACCOUNTS_DEFAULT_PAGE_SIZE,
 } from "@/components/accounts/AccountsTableListing";
 import { BillOutstandingDetailsSheet } from "@/components/accounts/outstanding/BillOutstandingDetailsSheet";
+import { OnAccountReceiptsSection } from "@/components/accounts/outstanding/OnAccountReceiptsSection";
 import { OutstandingBillsTable } from "@/components/accounts/outstanding/OutstandingBillsTable";
 import {
   defaultOutstandingFiltersState,
@@ -25,6 +26,7 @@ import {
   exportAccountsReportToExcel,
   exportAccountsReportToPdf,
 } from "@/lib/accounts/report-export-engine";
+import { billWiseAllocateAdvanceHref } from "@/lib/accounts/bill-wise-outstanding";
 import { formatOutstandingReportDate } from "@/lib/accounts/bill-wise-outstanding-display";
 import { formatMoney } from "@/lib/accounts/money-format";
 import { useBillWiseOutstanding } from "@/lib/accounts/use-bill-wise-outstanding";
@@ -38,9 +40,10 @@ export function BillWiseOutstandingPanel({
   partyKind = "customer",
   backHref,
   docLabel = "Invoice",
-  openOutstandingOnly = false,
+  openOutstandingOnly = true,
   refreshKey,
   compact = false,
+  from,
 }: {
   /** Backend AccountLedger.ledger_id (UUID). Required for API calls. */
   partyLedgerId?: string | null;
@@ -54,6 +57,8 @@ export function BillWiseOutstandingPanel({
   refreshKey?: number | string;
   /** Embedded (receivables detail): tighter chrome, no page shell. */
   compact?: boolean;
+  /** Optional source hint preserved when navigating to allocate-advance. */
+  from?: string | null;
 }) {
   const { selectedFY, allFYs } = useFY();
   const currentFy = useMemo(
@@ -81,6 +86,7 @@ export function BillWiseOutstandingPanel({
 
   const enabled = Boolean(partyLedgerId);
   const pageMode = Boolean(backHref) && !compact;
+  const showOnAccountSection = partyKind === "customer" && enabled;
 
   const apiStatus =
     filters.statuses.length === 1 ? filters.statuses[0] : undefined;
@@ -115,14 +121,19 @@ export function BillWiseOutstandingPanel({
   });
 
   const rows = useMemo(() => {
-    if (filters.statuses.length <= 1) return apiRows;
+    let next = apiRows;
+    // Defensive: never show fully settled bills when open-only mode is on.
+    if (openOutstandingOnly) {
+      next = next.filter((r) => r.outstandingAmount > 0.009);
+    }
+    if (filters.statuses.length <= 1) return next;
     const allowed = new Set(
       filters.statuses.map((s) => s.toUpperCase().replace(/\s+/g, "_")),
     );
-    return apiRows.filter((r) =>
+    return next.filter((r) =>
       allowed.has(String(r.displayStatus).toUpperCase().replace(/\s+/g, "_")),
     );
-  }, [apiRows, filters.statuses]);
+  }, [apiRows, filters.statuses, openOutstandingOnly]);
 
   const handleSort = useCallback(
     (key: string) => {
@@ -258,6 +269,20 @@ export function BillWiseOutstandingPanel({
         onPageSizeChange={setLimit}
         recordLabel="bills"
       />
+      {showOnAccountSection && partyLedgerId ? (
+        <OnAccountReceiptsSection
+          partyLedgerId={partyLedgerId}
+          refreshKey={refreshKey}
+          enabled={showOnAccountSection}
+          allocateHrefForReceipt={(receipt) =>
+            billWiseAllocateAdvanceHref({
+              ledgerKey: partyLedgerId,
+              advanceOpenItemId: receipt.openItemId,
+              from,
+            })
+          }
+        />
+      ) : null}
       <BillOutstandingDetailsSheet
         open={detailRow != null}
         onOpenChange={(open) => {

@@ -1091,6 +1091,10 @@ export const API_ENDPOINTS = {
       LIST: "/accounts/bill-wise-outstanding",
       BY_PARTY: (partyLedgerId: string) =>
         `/accounts/bill-wise-outstanding/party/${partyLedgerId}`,
+      ON_ACCOUNT_RECEIPTS: (partyLedgerId: string) =>
+        `/accounts/bill-wise-outstanding/party/${partyLedgerId}/on-account-receipts`,
+      ALLOCATE_ON_ACCOUNT: (partyLedgerId: string) =>
+        `/accounts/bill-wise-outstanding/party/${partyLedgerId}/allocate-on-account`,
       DETAIL: (openItemId: string) =>
         `/accounts/bill-wise-outstanding/${openItemId}`,
     },

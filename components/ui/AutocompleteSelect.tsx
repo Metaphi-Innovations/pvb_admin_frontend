@@ -39,6 +39,8 @@ interface AutocompleteSelectProps {
   onChange: (value: any) => void;
   placeholder?: string;
   searchPlaceholder?: string;
+  /** When false, hides the search input (useful for short hardcoded option lists). Default true. */
+  searchable?: boolean;
   disabled?: boolean;
   error?: boolean;
   multiple?: boolean;
@@ -75,6 +77,7 @@ export function AutocompleteSelect({
   onChange,
   placeholder = "Select...",
   searchPlaceholder = "Search...",
+  searchable = true,
   disabled = false,
   error = false,
   multiple = false,
@@ -317,28 +320,30 @@ export function AutocompleteSelect({
         align="start"
         sideOffset={4}
       >
-        {/* Search Input */}
-        <div className="border-b border-border p-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-[9px] h-3.5 w-3.5 text-muted-foreground" />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={searchPlaceholder}
-              autoFocus
-              className="h-8 w-full rounded-lg border border-border bg-muted/10 pl-8 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand-200"
-            />
-            {q && (
-              <button
-                type="button"
-                onClick={() => setQ("")}
-                className="absolute right-2 top-[7px] rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
+        {/* Search Input — omit for short hardcoded lists */}
+        {searchable ? (
+          <div className="border-b border-border p-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-[9px] h-3.5 w-3.5 text-muted-foreground" />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={searchPlaceholder}
+                autoFocus
+                className="h-8 w-full rounded-lg border border-border bg-muted/10 pl-8 pr-8 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand-200"
+              />
+              {q && (
+                <button
+                  type="button"
+                  onClick={() => setQ("")}
+                  className="absolute right-2 top-[7px] rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        ) : null}
 
         {/* Options List — virtualized for large location/district lists */}
         <div

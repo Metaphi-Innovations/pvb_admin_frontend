@@ -309,7 +309,9 @@ export default function BillWiseOutstandingPageClient({
           partyKind="customer"
           backHref={backHref}
           docLabel="Invoice"
+          openOutstandingOnly
           refreshKey={sectionRefresh}
+          from={from}
         />
       ) : resolved.supplierId ? (
         <PayablesBillWiseOutstandingPanel
