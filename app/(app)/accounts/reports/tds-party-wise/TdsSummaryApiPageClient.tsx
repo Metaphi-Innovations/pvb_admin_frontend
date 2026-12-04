@@ -489,9 +489,8 @@ export default function TdsSummaryApiPageClient() {
     () =>
       (filtersConfig?.tds_sections ?? []).map((section) => ({
         value: section.tds_section_id,
-        label: section.tds_section_name
-          ? `${section.tds_code} — ${section.tds_section_name}`
-          : section.tds_code,
+        label:
+          section.tds_section_name?.trim() || section.tds_code,
         searchText: section.tds_section_name ?? section.tds_code,
       })),
     [filtersConfig],

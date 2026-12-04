@@ -1149,7 +1149,7 @@ export function ReportTdsSectionFilter({
     () =>
       getActiveTDSMasters().map((t) => ({
         value: getTdsSectionCode(t),
-        label: `${getTdsSectionCode(t)} — ${t.sectionName}`,
+        label: t.sectionName.trim() || getTdsSectionCode(t),
       })),
     [],
   );
@@ -1587,7 +1587,7 @@ export function ReportTdsSectionMultiFilter({
     options ??
     (sections ?? []).map((s) => ({
       value: getTdsSectionCode(s),
-      label: `${getTdsSectionCode(s)} — ${s.sectionName}`,
+      label: s.sectionName.trim() || getTdsSectionCode(s),
       searchText: s.sectionName,
     }));
   return (
