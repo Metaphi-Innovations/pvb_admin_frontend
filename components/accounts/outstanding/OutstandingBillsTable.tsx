@@ -212,7 +212,6 @@ export function OutstandingBillsTable({
             <AccountsTableHeadCell>Status</AccountsTableHeadCell>
             <AccountsTableHeadCell
               align="right"
-              sticky={false}
               className={accountsActionColClass("single")}
             >
               View

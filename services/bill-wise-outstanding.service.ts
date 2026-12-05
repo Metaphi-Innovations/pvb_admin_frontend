@@ -3,10 +3,14 @@ import { API_ENDPOINTS } from "@/api/endpoints";
 import type {
   AllocateOnAccountPayload,
   AllocateOnAccountResultApi,
+  AllocatedReceiptsQuery,
+  AllocatedReceiptsResultApi,
   BillWiseOutstandingDetailApi,
   BillWiseOutstandingListQuery,
   BillWiseOutstandingListResultApi,
   OnAccountReceiptsResultApi,
+  UnsettleAllocationPayload,
+  UnsettleAllocationResultApi,
 } from "@/types/bill-wise-outstanding.types";
 
 function extractErrorMessage(error: unknown, fallback: string): string {
@@ -167,5 +171,46 @@ export const BillWiseOutstandingService = {
       );
       return unwrapData<AllocateOnAccountResultApi>(response);
     }, "Failed to allocate on-account advance.");
+  },
+
+  async listAllocatedReceipts(
+    partyLedgerId: string,
+    query: AllocatedReceiptsQuery = {},
+  ): Promise<AllocatedReceiptsResultApi> {
+    return withBwoError(async () => {
+      const response = await axiosInstance.get(
+        API_ENDPOINTS.ACCOUNTS.BILL_WISE_OUTSTANDING.ALLOCATED_RECEIPTS(
+          partyLedgerId,
+        ),
+        {
+          params: buildQueryParams({
+            financialYearId: query.financialYearId,
+            startDate: query.startDate,
+            endDate: query.endDate,
+            branchId: query.branchId,
+            branches:
+              query.branches && query.branches.length > 0
+                ? query.branches.join(",")
+                : undefined,
+          }),
+        },
+      );
+      return unwrapData<AllocatedReceiptsResultApi>(response);
+    }, "Failed to load allocated receipts.");
+  },
+
+  async unsettleAllocation(
+    partyLedgerId: string,
+    payload: UnsettleAllocationPayload,
+  ): Promise<UnsettleAllocationResultApi> {
+    return withBwoError(async () => {
+      const response = await axiosInstance.post(
+        API_ENDPOINTS.ACCOUNTS.BILL_WISE_OUTSTANDING.UNSETTLE_ALLOCATION(
+          partyLedgerId,
+        ),
+        payload,
+      );
+      return unwrapData<UnsettleAllocationResultApi>(response);
+    }, "Failed to unsettle allocation.");
   },
 };

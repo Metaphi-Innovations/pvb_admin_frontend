@@ -18,33 +18,9 @@ export default function DashboardPage() {
 
   return (
     <AppLayout>
-      <PageShell className="!space-y-0">
-        <section
-          className="relative overflow-hidden rounded-card border border-border/60 min-h-[calc(100vh-9rem)] flex items-center justify-center px-6 py-16"
-          style={{
-            background:
-              "radial-gradient(ellipse 80% 60% at 50% 0%, rgb(244 121 32 / 0.12) 0%, transparent 55%), radial-gradient(ellipse 50% 40% at 100% 100%, rgb(26 58 150 / 0.08) 0%, transparent 50%), linear-gradient(180deg, #fffdf9 0%, #f7f4ee 100%)",
-          }}
-        >
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 opacity-[0.35]"
-            style={{
-              backgroundImage:
-                "radial-gradient(rgb(244 121 32 / 0.12) 1px, transparent 1px)",
-              backgroundSize: "22px 22px",
-              maskImage:
-                "radial-gradient(ellipse 70% 60% at 50% 45%, black 20%, transparent 75%)",
-            }}
-          />
-
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[36rem] -translate-x-1/2 rounded-full bg-brand-400/15 blur-3xl animate-pulse"
-            style={{ animationDuration: "6s" }}
-          />
-
-          <div className="relative z-10 max-w-2xl text-center space-y-5 animate-in fade-in slide-in-from-bottom-3 duration-700">
+      <PageShell>
+        <div className="flex flex-1 items-center justify-center min-h-[60vh] px-6">
+          <div className="max-w-2xl text-center space-y-5">
             <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-brand-600">
               Paramverse BIO
             </p>
@@ -58,7 +34,10 @@ export default function DashboardPage() {
               {greeting}
               {displayName ? (
                 <>
-                  , <span className="font-semibold text-foreground">{displayName}</span>
+                  ,{" "}
+                  <span className="font-semibold text-foreground">
+                    {displayName}
+                  </span>
                 </>
               ) : null}
               . Your workspace is ready — use the menu above to get started.
@@ -70,7 +49,7 @@ export default function DashboardPage() {
               <span className="h-px w-8 bg-brand-300/80" />
             </div>
           </div>
-        </section>
+        </div>
       </PageShell>
     </AppLayout>
   );

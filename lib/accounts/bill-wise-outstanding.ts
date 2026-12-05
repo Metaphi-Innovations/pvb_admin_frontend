@@ -104,6 +104,35 @@ export function billWiseAllocateAdvanceHref(opts: {
   return from ? `${base}?from=${encodeURIComponent(from)}` : base;
 }
 
+/** Dedicated page for on-account available + allocated receipt tabs. */
+export function billWiseOnAccountReceiptsHref(opts: {
+  ledgerKey: string;
+  from?: string | null;
+  tab?: "available" | "allocated";
+}): string {
+  const base = `${CHART_OF_ACCOUNTS_HREF}/ledgers/${encodeURIComponent(
+    opts.ledgerKey,
+  )}/bill-wise/on-account-receipts`;
+  const params = new URLSearchParams();
+  const from = opts.from?.trim();
+  if (from) params.set("from", from);
+  if (opts.tab === "allocated") params.set("tab", "allocated");
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
+}
+
+/** @deprecated Prefer billWiseOnAccountReceiptsHref — kept for older links. */
+export function billWiseAllocatedReceiptsHref(opts: {
+  ledgerKey: string;
+  from?: string | null;
+}): string {
+  return billWiseOnAccountReceiptsHref({
+    ledgerKey: opts.ledgerKey,
+    from: opts.from,
+    tab: "allocated",
+  });
+}
+
 /**
  * Visible for:
  * - Customer ledgers under Sundry Debtors / Supplier ledgers under Sundry Creditors
