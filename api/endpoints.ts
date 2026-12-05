@@ -1095,6 +1095,10 @@ export const API_ENDPOINTS = {
         `/accounts/bill-wise-outstanding/party/${partyLedgerId}/on-account-receipts`,
       ALLOCATE_ON_ACCOUNT: (partyLedgerId: string) =>
         `/accounts/bill-wise-outstanding/party/${partyLedgerId}/allocate-on-account`,
+      ALLOCATED_RECEIPTS: (partyLedgerId: string) =>
+        `/accounts/bill-wise-outstanding/party/${partyLedgerId}/allocated-receipts`,
+      UNSETTLE_ALLOCATION: (partyLedgerId: string) =>
+        `/accounts/bill-wise-outstanding/party/${partyLedgerId}/unsettle-allocation`,
       DETAIL: (openItemId: string) =>
         `/accounts/bill-wise-outstanding/${openItemId}`,
     },

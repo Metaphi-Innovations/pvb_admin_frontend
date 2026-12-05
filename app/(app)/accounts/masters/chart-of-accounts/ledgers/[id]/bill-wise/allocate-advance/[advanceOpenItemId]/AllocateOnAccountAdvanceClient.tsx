@@ -12,7 +12,10 @@ import {
 } from "@/components/accounts/AccountsTableListing";
 import { Button } from "@/components/ui/button";
 import { accountsBreadcrumb } from "@/lib/accounts/accounts-nav";
-import { billWiseOutstandingHref } from "@/lib/accounts/bill-wise-outstanding";
+import {
+  billWiseOnAccountReceiptsHref,
+  billWiseOutstandingHref,
+} from "@/lib/accounts/bill-wise-outstanding";
 import { formatDisplayDate } from "@/lib/accounts/date-display";
 import { formatMoney } from "@/lib/accounts/money-format";
 import { useBillWiseOutstanding } from "@/lib/accounts/use-bill-wise-outstanding";
@@ -36,11 +39,15 @@ export default function AllocateOnAccountAdvanceClient({
   partyName?: string;
 }) {
   const router = useRouter();
-  const backHref = billWiseOutstandingHref(
+  const billWiseHref = billWiseOutstandingHref(
     ledgerKey,
     from === "gl" || from === "coa" ? from : undefined,
     ledgerKey,
   );
+  const backHref = billWiseOnAccountReceiptsHref({
+    ledgerKey,
+    from,
+  });
 
   const [receipt, setReceipt] = useState<OnAccountReceiptRowApi | null>(null);
   const [receiptLoading, setReceiptLoading] = useState(true);
@@ -229,9 +236,10 @@ export default function AllocateOnAccountAdvanceClient({
         ...accountsBreadcrumb(
           "Chart of Accounts",
           partyName || "Ledger",
-          backHref,
+          billWiseHref,
         ),
-        { label: "Bill-wise Outstanding", href: backHref },
+        { label: "Bill-wise Outstanding", href: billWiseHref },
+        { label: "On-Account Receipts", href: backHref },
         { label: "Allocate Advance" },
       ]}
       title="Allocate On-Account Receipt"

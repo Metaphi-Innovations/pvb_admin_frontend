@@ -10,7 +10,7 @@ import {
   ACCOUNTS_DEFAULT_PAGE_SIZE,
 } from "@/components/accounts/AccountsTableListing";
 import { BillOutstandingDetailsSheet } from "@/components/accounts/outstanding/BillOutstandingDetailsSheet";
-import { OnAccountReceiptsSection } from "@/components/accounts/outstanding/OnAccountReceiptsSection";
+import { OnAccountReceiptsSummaryBar } from "@/components/accounts/outstanding/OnAccountReceiptsSummaryBar";
 import { OutstandingBillsTable } from "@/components/accounts/outstanding/OutstandingBillsTable";
 import {
   defaultOutstandingFiltersState,
@@ -26,7 +26,7 @@ import {
   exportAccountsReportToExcel,
   exportAccountsReportToPdf,
 } from "@/lib/accounts/report-export-engine";
-import { billWiseAllocateAdvanceHref } from "@/lib/accounts/bill-wise-outstanding";
+import { billWiseOnAccountReceiptsHref } from "@/lib/accounts/bill-wise-outstanding";
 import { formatOutstandingReportDate } from "@/lib/accounts/bill-wise-outstanding-display";
 import { formatMoney } from "@/lib/accounts/money-format";
 import { useBillWiseOutstanding } from "@/lib/accounts/use-bill-wise-outstanding";
@@ -91,6 +91,11 @@ export function BillWiseOutstandingPanel({
   const apiStatus =
     filters.statuses.length === 1 ? filters.statuses[0] : undefined;
 
+  const financialYearIdForApi =
+    filters.financialYearId !== "all"
+      ? filters.financialYearId
+      : selectedFY?.id;
+
   const {
     rows: apiRows,
     summary,
@@ -104,10 +109,7 @@ export function BillWiseOutstandingPanel({
     resetPage,
   } = useBillWiseOutstanding({
     partyLedgerId: partyLedgerId || undefined,
-    financialYearId:
-      filters.financialYearId !== "all"
-        ? filters.financialYearId
-        : selectedFY?.id,
+    financialYearId: financialYearIdForApi,
     startDate: filters.startDate || undefined,
     endDate: filters.endDate || undefined,
     asOfDate: filters.asOfDate || filters.endDate || undefined,
@@ -270,17 +272,14 @@ export function BillWiseOutstandingPanel({
         recordLabel="bills"
       />
       {showOnAccountSection && partyLedgerId ? (
-        <OnAccountReceiptsSection
+        <OnAccountReceiptsSummaryBar
           partyLedgerId={partyLedgerId}
           refreshKey={refreshKey}
           enabled={showOnAccountSection}
-          allocateHrefForReceipt={(receipt) =>
-            billWiseAllocateAdvanceHref({
-              ledgerKey: partyLedgerId,
-              advanceOpenItemId: receipt.openItemId,
-              from,
-            })
-          }
+          viewHref={billWiseOnAccountReceiptsHref({
+            ledgerKey: partyLedgerId,
+            from,
+          })}
         />
       ) : null}
       <BillOutstandingDetailsSheet

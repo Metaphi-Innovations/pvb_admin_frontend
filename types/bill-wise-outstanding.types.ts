@@ -205,6 +205,71 @@ export interface AllocateOnAccountResultApi {
     invoiceNumber: string;
     allocatedAmount: number;
     settlementId: string;
+    advanceSettlementId?: string;
   }>;
   pendingCreditNoteIds: string[];
+}
+
+export type AllocatedReceiptOriginApi = "RECEIPT" | "ADVANCE_ADJUSTMENT";
+
+export interface AllocatedReceiptAllocationApi {
+  invoiceOpenItemId: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  invoiceOriginalAmount: number;
+  /** Remaining invoice outstanding after active settlements. */
+  invoiceOutstandingAmount?: number;
+  allocatedAmount: number;
+  settlementDate: string;
+  allocationStatus?: "ALLOCATED";
+  origin: AllocatedReceiptOriginApi;
+  invoiceSettlementId: string;
+  advanceSettlementId: string | null;
+  canUnsettle?: boolean;
+  unsettleBlockedReason?: string | null;
+}
+
+export interface AllocatedReceiptRowApi {
+  receiptVoucherId: string;
+  receiptNumber: string;
+  receiptDate: string;
+  originalAmount: number;
+  totalAllocatedAmount: number;
+  availableAmount: number;
+  allocationStatus: OnAccountAllocationStatusApi;
+  advanceOpenItemId: string | null;
+  allocations: AllocatedReceiptAllocationApi[];
+}
+
+export interface AllocatedReceiptsResultApi {
+  receipts: AllocatedReceiptRowApi[];
+}
+
+export interface AllocatedReceiptsQuery {
+  financialYearId?: string;
+  startDate?: string;
+  endDate?: string;
+  branchId?: string;
+  branches?: string[];
+}
+
+export interface UnsettleAllocationPayload {
+  receiptVoucherId: string;
+  invoiceOpenItemId: string;
+  origin: AllocatedReceiptOriginApi;
+  invoiceSettlementId: string;
+  advanceSettlementId?: string | null;
+  reason?: string;
+}
+
+export interface UnsettleAllocationResultApi {
+  receiptVoucherId: string;
+  receiptNumber: string;
+  invoiceOpenItemId: string;
+  invoiceNumber: string;
+  unsettledAmount: number;
+  origin: AllocatedReceiptOriginApi;
+  availableAmountAfter: number;
+  totalAllocatedAfter: number;
+  allocationStatus: OnAccountAllocationStatusApi;
 }
