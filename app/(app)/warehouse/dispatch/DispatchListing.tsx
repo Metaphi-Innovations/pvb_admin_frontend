@@ -6,13 +6,12 @@ import { warehouseColumnLayout } from "@/components/listing/long-name-column";
 import { ColumnConfig, FilterState, SortState, ActionItemConfig } from "@/components/listing/types";
 import {
   Eye, Pencil, RotateCcw, FileText, CheckCircle2, Mail,
-  Download, Printer
+  Download, Printer, Upload,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-// TODO: re-enable with delivery confirmation fields
-// import { Input } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +37,8 @@ import {
   buildDispatchOrdering,
   resolveDispatchApiSourceType,
   exportDispatchTaxInvoiceReport,
+  uploadDispatchPod,
+  uploadDispatchLrReceipt,
   type DispatchSourceTab,
 } from "./services";
 import { useDispatchListingState } from "./dispatch-listing-state-context";
@@ -208,6 +209,13 @@ export function DispatchListing({ selectedWarehouse = "All" }: DispatchListingPr
   // Modal states
   const [revertTarget, setRevertTarget] = useState<any>(null);
   const [deliveryTarget, setDeliveryTarget] = useState<any>(null);
+  const [uploadTarget, setUploadTarget] = useState<{
+    row: DispatchRecord;
+    kind: "pod" | "lr_receipt";
+  } | null>(null);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadPodDate, setUploadPodDate] = useState("");
+  const [uploadBusy, setUploadBusy] = useState(false);
   const [sendEmailDispatchId, setSendEmailDispatchId] = useState<string | null>(null);
   const [sendEmailOpen, setSendEmailOpen] = useState(false);
   const [sampleShipToModal, setSampleShipToModal] = useState<{
@@ -784,20 +792,64 @@ export function DispatchListing({ selectedWarehouse = "All" }: DispatchListingPr
       icon: CheckCircle2,
       onClick: (row) => {
         setDeliveryTarget(row);
-        // TODO: re-enable when delivery confirmation fields are stored
-        // setDeliveryForm({ deliveryDate: new Date().toISOString().split("T")[0], receiverName: "", remarks: "" });
       },
-      // Delivery Done after Invoice Generated (Normal Sales / Stock Transfer).
-      // Sample & Purchase Return have no Sales Invoice accounting impact — allow until terminal status.
+      // Replaced by Upload POD (file + date → Delivered). Keep hidden.
+      hide: () => true,
+    },
+    {
+      label: "Upload POD",
+      action: "upload_pod",
+      icon: Upload,
+      onClick: (row) => {
+        setUploadFile(null);
+        setUploadPodDate(new Date().toISOString().slice(0, 10));
+        setUploadTarget({ row, kind: "pod" });
+      },
+      // After Sales Invoice generated (Normal Sales / invoiced Stock Transfer).
       hide: (row) => {
         const status = String(row.status || "").trim().toUpperCase();
-        if (status === "DELIVERED" || status === "CLOSED" || status === "CANCELLED") {
-          return true;
-        }
-        if (status === "INVOICE_GENERATED") return false;
-        const sourceType = String(row.source_type || "").trim().toLowerCase();
-        return sourceType !== "purchase_return" && sourceType !== "sample";
+        if (status === "CANCELLED") return true;
+        return !(
+          status === "INVOICE_GENERATED" ||
+          status === "DELIVERED" ||
+          status === "CLOSED"
+        );
       },
+      // Once POD is saved, do not allow another upload.
+      disabled: (row) =>
+        Boolean(
+          String(
+            (row as { pod_attachment_url?: string | null }).pod_attachment_url ||
+              "",
+          ).trim(),
+        ),
+    },
+    {
+      label: "Upload LR Receipt",
+      action: "upload_lr_receipt",
+      icon: Upload,
+      onClick: (row) => {
+        setUploadFile(null);
+        setUploadPodDate("");
+        setUploadTarget({ row, kind: "lr_receipt" });
+      },
+      hide: (row) => {
+        const status = String(row.status || "").trim().toUpperCase();
+        if (status === "CANCELLED") return true;
+        return !(
+          status === "INVOICE_GENERATED" ||
+          status === "DELIVERED" ||
+          status === "CLOSED"
+        );
+      },
+      // Once LR receipt is saved, do not allow another upload.
+      disabled: (row) =>
+        Boolean(
+          String(
+            (row as { lr_receipt_attachment_url?: string | null })
+              .lr_receipt_attachment_url || "",
+          ).trim(),
+        ),
     },
   ];
 
@@ -823,6 +875,53 @@ export function DispatchListing({ selectedWarehouse = "All" }: DispatchListingPr
       console.error(error);
     } finally {
       setDeliveryTarget(null);
+    }
+  };
+
+  const handleUploadConfirm = async () => {
+    if (!uploadTarget || !uploadFile || uploadBusy) return;
+    if (uploadTarget.kind === "pod" && !uploadPodDate.trim()) {
+      setToast({
+        msg: "POD date is required together with the POD file.",
+        type: "error",
+      });
+      return;
+    }
+    setUploadBusy(true);
+    try {
+      if (uploadTarget.kind === "pod") {
+        const result = await uploadDispatchPod(
+          uploadTarget.row.id,
+          uploadFile,
+          uploadPodDate.trim(),
+        );
+        const markedDelivered =
+          String(result.status || "").trim().toUpperCase() === "DELIVERED";
+        setToast({
+          msg: markedDelivered
+            ? "POD saved. Status set to Delivered."
+            : "POD saved.",
+          type: "success",
+        });
+      } else {
+        await uploadDispatchLrReceipt(uploadTarget.row.id, uploadFile);
+        setToast({ msg: "LR receipt saved.", type: "success" });
+      }
+      setUploadTarget(null);
+      setUploadFile(null);
+      setUploadPodDate("");
+      fetchData();
+    } catch (error) {
+      console.error(error);
+      setToast({
+        msg:
+          error instanceof Error
+            ? error.message
+            : "Failed to save attachment.",
+        type: "error",
+      });
+    } finally {
+      setUploadBusy(false);
     }
   };
 
@@ -1005,6 +1104,109 @@ export function DispatchListing({ selectedWarehouse = "All" }: DispatchListingPr
               onClick={handleDeliveryConfirm}
             >
               <CheckCircle2 className="w-3.5 h-3.5" /> Confirm Delivery
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── UPLOAD POD / LR RECEIPT (saved only on Save) ── */}
+      <Dialog
+        open={!!uploadTarget}
+        onOpenChange={(open) => {
+          if (!open && !uploadBusy) {
+            setUploadTarget(null);
+            setUploadFile(null);
+            setUploadPodDate("");
+          }
+        }}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <div className="w-8 h-8 rounded-lg bg-brand-50 border border-brand-100 flex items-center justify-center">
+                <Upload className="w-4 h-4 text-brand-600" />
+              </div>
+              {uploadTarget?.kind === "pod" ? "Upload POD" : "Upload LR Receipt"}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Select details for{" "}
+            <span className="font-semibold text-foreground">
+              {uploadTarget?.row?.dispatchNumber ||
+                (uploadTarget?.row as { dispatch_number?: string } | undefined)
+                  ?.dispatch_number}
+            </span>
+            . Nothing is saved until you click Save.
+            {uploadTarget?.kind === "pod"
+              ? " Both POD file and POD date are required; status becomes Delivered on save."
+              : null}
+          </p>
+          <div className="space-y-3 pt-1">
+            <div>
+              <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mb-1.5">
+                {uploadTarget?.kind === "pod" ? "POD File *" : "LR Receipt File *"}
+              </p>
+              <input
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.doc,.docx,.xls,.xlsx,image/*,application/pdf"
+                className="block w-full text-xs file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100"
+                disabled={uploadBusy}
+                onChange={(e) => {
+                  const file = e.target.files?.[0] || null;
+                  setUploadFile(file);
+                }}
+              />
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Accepted: PDF, image, Word, or Excel. Preview opens in-app with
+                Download available.
+              </p>
+              {uploadFile ? (
+                <p className="mt-1 text-[11px] text-muted-foreground truncate">
+                  Selected: {uploadFile.name}
+                </p>
+              ) : null}
+            </div>
+            {uploadTarget?.kind === "pod" ? (
+              <div>
+                <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider mb-1.5">
+                  POD Date *
+                </p>
+                <Input
+                  type="date"
+                  value={uploadPodDate}
+                  onChange={(e) => setUploadPodDate(e.target.value)}
+                  className="h-8 text-xs"
+                  disabled={uploadBusy}
+                />
+              </div>
+            ) : null}
+          </div>
+          <DialogFooter className="flex gap-2 justify-end pt-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs"
+              disabled={uploadBusy}
+              onClick={() => {
+                setUploadTarget(null);
+                setUploadFile(null);
+                setUploadPodDate("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              className="h-8 text-xs gap-1"
+              disabled={
+                !uploadFile ||
+                uploadBusy ||
+                (uploadTarget?.kind === "pod" && !uploadPodDate.trim())
+              }
+              onClick={() => void handleUploadConfirm()}
+            >
+              <Upload className="w-3.5 h-3.5" />
+              {uploadBusy ? "Saving…" : "Save"}
             </Button>
           </DialogFooter>
         </DialogContent>

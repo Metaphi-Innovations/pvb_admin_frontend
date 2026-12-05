@@ -38,6 +38,7 @@ export function RouteGuard({
   const { permissions, isLoading: permsLoading } = usePermissions();
 
   const rule = resolveRouteRule(pathname || "/");
+  const routeBlocked = Boolean(rule?.blocked);
   const candidates: ModuleSubmoduleRef[] =
     candidatesProp ??
     (module && submodule
@@ -51,7 +52,7 @@ export function RouteGuard({
     !authLoading && (!isAuthenticated || !permsLoading || permissions !== null);
 
   const allowed =
-    !isAuthenticated
+    !isAuthenticated || routeBlocked
       ? false
       : candidates.length === 0
         ? true

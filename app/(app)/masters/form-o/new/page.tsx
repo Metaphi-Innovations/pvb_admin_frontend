@@ -24,6 +24,11 @@ import {
   type FormORecipientStatus,
 } from "@/services/form-o.service";
 import { useFormOPermissions } from "../form-o-permissions";
+import {
+  FORM_O_ISSUER_STATUS_OPTIONS,
+  FORM_O_PURPOSE_OPTIONS,
+  FORM_O_RECIPIENT_STATUS_OPTIONS,
+} from "../form-o-options";
 
 type LineDraft = FormOLinePayload & { key: string };
 
@@ -53,7 +58,7 @@ function FormONewPageInner() {
     { value: string; label: string }[]
   >([]);
   const [eligible, setEligible] = useState<FormOEligibleProduct[]>([]);
-  const [productPick, setProductPick] = useState("");
+  const [productPick, setProductPick] = useState<string[]>([]);
 
   const [customerId, setCustomerId] = useState(customerIdParam);
   const [issueDate, setIssueDate] = useState(todayIso());
@@ -203,31 +208,51 @@ function FormONewPageInner() {
     })();
   }, [warehouseId]);
 
-  const productOptions = useMemo(
-    () =>
-      eligible.map((p) => ({
-        value: p.product_id,
-        label: `${p.brand_name} — ${p.category_name}`,
-      })),
-    [eligible],
+  const addedProductIds = useMemo(
+    () => new Set(lines.map((l) => String(l.product_id || "")).filter(Boolean)),
+    [lines],
   );
 
-  const addProduct = (productId: string) => {
-    const p = eligible.find((x) => x.product_id === productId);
-    if (!p) return;
-    if (lines.some((l) => l.product_id === productId)) return;
-    setLines((prev) => [
-      ...prev,
-      {
-        key: `${productId}-${Date.now()}`,
-        product_id: p.product_id,
-        category_name: p.category_name,
-        product_name: p.product_name,
-        brand_name: p.brand_name,
-        source: p.source || "Co-Marketer",
-      },
-    ]);
-    setProductPick("");
+  const availableProductOptions = useMemo(
+    () =>
+      eligible
+        .filter((p) => !addedProductIds.has(p.product_id))
+        .map((p) => ({
+          value: p.product_id,
+          label: `${p.brand_name} — ${p.category_name}`,
+          sublabel: p.product_name,
+          searchText: `${p.brand_name} ${p.product_name} ${p.category_name}`,
+        })),
+    [eligible, addedProductIds],
+  );
+
+  const addSelectedProducts = () => {
+    const uniqueIds = Array.from(new Set(productPick.filter(Boolean)));
+    if (uniqueIds.length === 0) return;
+
+    setLines((prev) => {
+      const existing = new Set(
+        prev.map((l) => String(l.product_id || "")).filter(Boolean),
+      );
+      const stamp = Date.now();
+      const toAdd = uniqueIds.flatMap((productId, index) => {
+        if (existing.has(productId)) return [];
+        const p = eligible.find((x) => x.product_id === productId);
+        if (!p) return [];
+        return [
+          {
+            key: `${productId}-${stamp}-${index}`,
+            product_id: p.product_id,
+            category_name: p.category_name,
+            product_name: p.product_name,
+            brand_name: p.brand_name,
+            source: p.source || "Co-Marketer",
+          },
+        ];
+      });
+      return toAdd.length ? [...prev, ...toAdd] : prev;
+    });
+    setProductPick([]);
   };
 
   const removeLine = (key: string) => {
@@ -338,6 +363,8 @@ function FormONewPageInner() {
               onChange={setCustomerId}
               options={customerOptions}
               placeholder="Select customer"
+              searchPlaceholder="Search customer..."
+              showLabelTooltip
             />
             {stateHint && (
               <p className="text-xs text-muted-foreground">
@@ -351,14 +378,13 @@ function FormONewPageInner() {
           </div>
           <div className="space-y-1.5">
             <Label>Purpose *</Label>
-            <select
-              className="w-full h-10 px-3 text-sm border rounded-md border-input bg-background"
+            <AutocompleteSelect
               value={purpose}
-              onChange={(e) => setPurpose(e.target.value as FormOPurpose)}
-            >
-              <option value="FRESH">Fresh certificate of registration</option>
-              <option value="RENEWAL">Renewal of certificate of registration</option>
-            </select>
+              onChange={(v) => setPurpose((v || "FRESH") as FormOPurpose)}
+              options={FORM_O_PURPOSE_OPTIONS}
+              placeholder="Select purpose"
+              searchable={false}
+            />
           </div>
           <div className="space-y-1.5 md:col-span-2">
             <Label>Godown warehouse (optional)</Label>
@@ -367,6 +393,8 @@ function FormONewPageInner() {
               onChange={setWarehouseId}
               options={warehouseOptions}
               placeholder="Select warehouse for godown address"
+              searchPlaceholder="Search warehouse..."
+              showLabelTooltip
             />
           </div>
         </section>
@@ -388,16 +416,17 @@ function FormONewPageInner() {
             </div>
             <div className="space-y-1.5">
               <Label>Status</Label>
-              <select
-                className="w-full h-10 px-3 text-sm border rounded-md border-input bg-background"
+              <AutocompleteSelect
                 value={recipientStatus}
-                onChange={(e) =>
-                  setRecipientStatus(e.target.value as FormORecipientStatus)
+                onChange={(v) =>
+                  setRecipientStatus(
+                    (v || "WHOLESALE_DEALER") as FormORecipientStatus,
+                  )
                 }
-              >
-                <option value="WHOLESALE_DEALER">Wholesale Dealer</option>
-                <option value="RETAIL_DEALER">Retail Dealer</option>
-              </select>
+                options={FORM_O_RECIPIENT_STATUS_OPTIONS}
+                placeholder="Select status"
+                searchable={false}
+              />
             </div>
             <div className="space-y-1.5">
               <Label>FCO Licence No.</Label>
@@ -457,16 +486,15 @@ function FormONewPageInner() {
             </div>
             <div className="space-y-1.5">
               <Label>Issuer status</Label>
-              <select
-                className="w-full h-10 px-3 text-sm border rounded-md border-input bg-background"
+              <AutocompleteSelect
                 value={issuerStatus}
-                onChange={(e) => setIssuerStatus(e.target.value as FormOIssuerStatus)}
-              >
-                <option value="WHOLESALE_DEALER">Wholesale Dealer</option>
-                <option value="MANUFACTURER">Manufacturer</option>
-                <option value="POOL_HANDLING_AGENCY">Pool Handling Agency</option>
-                <option value="STATE_GOVERNMENT">State Government</option>
-              </select>
+                onChange={(v) =>
+                  setIssuerStatus((v || "WHOLESALE_DEALER") as FormOIssuerStatus)
+                }
+                options={FORM_O_ISSUER_STATUS_OPTIONS}
+                placeholder="Select issuer status"
+                searchable={false}
+              />
             </div>
             <div className="space-y-1.5 md:col-span-2">
               <p className="text-xs font-semibold text-muted-foreground">
@@ -547,28 +575,30 @@ function FormONewPageInner() {
             Products undertaken to supply *
           </h3>
           <p className="mb-3 text-xs text-muted-foreground">
-            Only fertilizer / bio-stimulant products. Nothing is auto-added from the ERP catalogue —
-            add each brand you undertake to supply on this certificate.
+            Only fertilizer / bio-stimulant products. Select one or more, then click Add.
+            Already-added products are hidden so the same product cannot be added twice.
           </p>
           <div className="flex flex-wrap gap-2 mb-3">
             <div className="flex-1 min-w-[240px]">
               <AutocompleteSelect
+                multiple
+                confirmOnDone
                 value={productPick}
-                onChange={(v) => {
-                  setProductPick(v);
-                  if (v) addProduct(v);
-                }}
-                options={productOptions.filter(
-                  (o) => !lines.some((l) => l.product_id === o.value),
-                )}
-                placeholder="Add eligible product…"
+                onChange={(ids) =>
+                  setProductPick(Array.isArray(ids) ? ids.map(String) : [])
+                }
+                options={availableProductOptions}
+                placeholder="Select eligible products…"
+                searchPlaceholder="Search products..."
+                showLabelTooltip
+                wrapLabels
               />
             </div>
             <Button
               type="button"
               variant="outline"
-              disabled={!productPick}
-              onClick={() => productPick && addProduct(productPick)}
+              disabled={productPick.length === 0}
+              onClick={addSelectedProducts}
             >
               <Plus className="w-4 h-4 mr-1" />
               Add

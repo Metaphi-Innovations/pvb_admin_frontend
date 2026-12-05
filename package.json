@@ -37,6 +37,7 @@
     "axios": "^1.17.0",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.0",
+    "docx-preview": "^0.3.6",
     "dompurify": "^3.4.11",
     "html2pdf.js": "^0.14.0",
     "lucide-react": "^0.379.0",

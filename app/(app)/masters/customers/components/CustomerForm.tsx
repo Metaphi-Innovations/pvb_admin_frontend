@@ -1656,14 +1656,13 @@ export function CustomerForm({
 						<SearchableSelect
 							value={form.tdsMasterId}
 							onChange={(value) => set("tdsMasterId", value)}
-							options={tdsDropdownItems.map((tds) => {
-								const section = tds.sectionName?.trim() || tds.sectionCode;
-								const rate = tds.tdsRate?.trim() || "0";
-								return {
-									value: tds.tdsUuid,
-									label: `${rate}% - ${section}`,
-								};
-							})}
+							options={tdsDropdownItems.map((tds) => ({
+								value: tds.tdsUuid,
+								label:
+									tds.sectionName?.trim() ||
+									tds.sectionCode ||
+									"TDS",
+							}))}
 							placeholder="Select TDS..."
 							disabled={readOnly}
 							error={!!errors.tdsMasterId}

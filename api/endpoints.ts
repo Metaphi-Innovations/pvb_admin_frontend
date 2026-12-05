@@ -684,6 +684,13 @@ export const API_ENDPOINTS = {
         `/warehouse/dispatch/${id}/cancel-eway-bill`,
       EWAY_BILL_PDF: (id: string) =>
         `/warehouse/dispatch/${id}/eway-bill-pdf`,
+      UPLOAD_POD: (id: string) => `/warehouse/dispatch/${id}/upload-pod`,
+      UPLOAD_LR_RECEIPT: (id: string) =>
+        `/warehouse/dispatch/${id}/upload-lr-receipt`,
+      ATTACHMENT_PREVIEW: (id: string, kind: "pod" | "lr_receipt") =>
+        `/warehouse/dispatch/${id}/attachments/${kind}/preview`,
+      ATTACHMENT_DOWNLOAD: (id: string, kind: "pod" | "lr_receipt") =>
+        `/warehouse/dispatch/${id}/attachments/${kind}/download`,
     },
     PACKING_DONE: {
       PREVIEW_NUMBER: "/warehouse/packing-done/preview-number",
@@ -1084,6 +1091,10 @@ export const API_ENDPOINTS = {
       LIST: "/accounts/bill-wise-outstanding",
       BY_PARTY: (partyLedgerId: string) =>
         `/accounts/bill-wise-outstanding/party/${partyLedgerId}`,
+      ON_ACCOUNT_RECEIPTS: (partyLedgerId: string) =>
+        `/accounts/bill-wise-outstanding/party/${partyLedgerId}/on-account-receipts`,
+      ALLOCATE_ON_ACCOUNT: (partyLedgerId: string) =>
+        `/accounts/bill-wise-outstanding/party/${partyLedgerId}/allocate-on-account`,
       DETAIL: (openItemId: string) =>
         `/accounts/bill-wise-outstanding/${openItemId}`,
     },

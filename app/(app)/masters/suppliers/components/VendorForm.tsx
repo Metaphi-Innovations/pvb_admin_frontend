@@ -379,7 +379,10 @@ export function VendorForm({
 		() =>
 			(tdsData ?? []).map((item) => ({
 				value: item.tdsUuid,
-				label: item.sectionCode,
+				label:
+					item.sectionName?.trim() ||
+					item.sectionCode ||
+					"TDS",
 			})),
 		[tdsData],
 	);

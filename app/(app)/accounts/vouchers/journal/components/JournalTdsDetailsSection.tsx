@@ -61,8 +61,8 @@ export function JournalTdsDetailsSection({
     () =>
       sections.map((s) => ({
         value: s.tdsUuid,
-        label: formatTdsSectionLabel(s),
-        sub: s.sectionCode,
+        label: s.sectionName?.trim() || formatTdsSectionLabel(s),
+        sub: s.tdsRate ? `${String(s.tdsRate).replace(/%$/g, "")}%` : undefined,
       })),
     [sections],
   );
@@ -207,7 +207,7 @@ export function JournalTdsDetailsSection({
               const selected = sections.find((s) => s.tdsUuid === value);
               const rate = selected?.tdsRate ?? "";
               const label = selected
-                ? formatTdsSectionLabel(selected)
+                ? selected.sectionName?.trim() || formatTdsSectionLabel(selected)
                 : "";
               const rateNum = toMoneyNumber(rate);
               onPatch({
